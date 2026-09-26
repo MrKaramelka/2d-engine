@@ -19,4 +19,7 @@ public:
     bool IsRunning() const {return isRunning;}
 
     float GetDeltaTime() const {return deltaTime;}
+
+    // Позволяет другим классам (Render) получать сырой указатель SDL_Window*
+    SDL_Window* GetNativeWindow() const {return window; }
 };

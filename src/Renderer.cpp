@@ -1,0 +1,33 @@
+#include "Renderer.h"
+#include <iostream>
+
+Renderer::Renderer(SDL_Window* window) {
+
+    // Создаем рендерер, привязанный к окну
+    // -1 означает выбор первого подходящего видеодрайвера
+    // Флаг ACCELERATED включает аппаратное ускорение (через видеокарту)
+    // Флаг PRESENTVSYNC включает вертикальную синхронизацию (привязка к герцовке монитора)
+    sdlRenderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+
+    if (!sdlRenderer) {
+        std::cerr <<  "SDL_CreateRender Error: " << SDL_GetError() << "\n";
+    }
+}
+
+Renderer::~Renderer() {
+    if (sdlRenderer) {
+        SDL_DestroyRenderer(sdlRenderer);
+    }
+}
+
+void Renderer::Clear() {
+    // Устанавливаем цвет (RGBA). Здесь темно-синий цвет: R=30, G=30, B=50, Alpha=255
+    SDL_SetRenderDrawColor(sdlRenderer, 30, 30, 50, 255);
+    // Очищаем экран этим цветом
+    SDL_RenderClear(sdlRenderer);
+}
+
+void Renderer::Present() {
+    // показываем все что подготовили в буфере
+    SDL_RenderPresent(sdlRenderer);
+}
