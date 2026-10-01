@@ -45,7 +45,7 @@ bool Window::ProcessEvents() {
     return isRunning;
 }
 
-void Window::SwapBuffers() {
+void Window::Tick() {
     // Подсчет Delta Time (dt)
     Uint64 currentTime = SDL_GetPerformanceCounter();
     deltaTime = (currentTime - lastTime) / (float)SDL_GetPerformanceFrequency();

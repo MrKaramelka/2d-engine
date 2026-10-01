@@ -10,4 +10,6 @@ public:
 
     void Clear(); // Закрашивает экран фоновым цветом
     void Present(); // Выводит нарисованный кадр на экран
+
+    void DrawRect(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b, Uint8 a = 255);
 };

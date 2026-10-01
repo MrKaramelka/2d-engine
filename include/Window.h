@@ -15,7 +15,7 @@ public:
     ~Window();
 
     bool ProcessEvents(); // Обработка ввода (крестик, Escape)
-    void SwapBuffers(); // Обновление окна и подсчет времени
+    void Tick(); // Обновление окна и подсчет времени
     bool IsRunning() const {return isRunning;}
 
     float GetDeltaTime() const {return deltaTime;}

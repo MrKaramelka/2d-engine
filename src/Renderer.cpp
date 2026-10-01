@@ -31,3 +31,14 @@ void Renderer::Present() {
     // показываем все что подготовили в буфере
     SDL_RenderPresent(sdlRenderer);
 }
+
+void Renderer::DrawRect(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b, Uint8 a) {
+    // SDL_Rect — это встроенная структура SDL, хранящая позицию и размер
+    SDL_Rect rect = {x, y, w, h};
+
+    // Меняем цвет "кисти" на тот, что мы передали
+    SDL_SetRenderDrawColor(sdlRenderer, r, g, b, a);
+
+    //Рисуем заполненый прямоугольник
+    SDL_RenderFillRect(sdlRenderer, &rect);
+}
