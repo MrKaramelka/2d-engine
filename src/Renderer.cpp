@@ -1,4 +1,5 @@
 #include "Renderer.h"
+#include <SDL_image.h>
 #include <iostream>
 
 Renderer::Renderer(SDL_Window* window) {
@@ -41,4 +42,21 @@ void Renderer::DrawRect(int x, int y, int w, int h, Uint8 r, Uint8 g, Uint8 b, U
 
     //Рисуем заполненый прямоугольник
     SDL_RenderFillRect(sdlRenderer, &rect);
+}
+
+SDL_Texture* Renderer::LoadTexture(const std::string& path) {
+    //IMG_loadTexture сама читает PNG и сразу превращает его в текстуру для видиокарты
+    SDL_Texture* texture = IMG_LoadTexture(sdlRenderer, path.c_str());
+    if (!texture) {
+        std::cerr << "Failed to load texture " << path << ": " << IMG_GetError() << "\n";
+    }
+    return texture;
+}
+
+void Renderer::DrawTexture(SDL_Texture* texture, int x, int y, int w, int h) {
+    if (!texture) return; // если текстура пустая
+
+    SDL_Rect destRect = {x, y, w, h};
+    // SDL_RenderCopy копирует текстуру на экран в заданный прямоугольник
+    SDL_RenderCopy(sdlRenderer, texture, nullptr, &destRect);
 }

@@ -1,4 +1,5 @@
 #include "Window.h"
+#include <SDL_image.h>
 #include <iostream>
 
 Window::Window(const std::string& title, int width, int height) {
@@ -15,6 +16,12 @@ Window::Window(const std::string& title, int width, int height) {
         SDL_WINDOW_SHOWN
     );
 
+    //дял работы с png
+    if (IMG_Init(IMG_INIT_PNG) == 0) {
+        std::cerr << "IMG_Init Error: " << IMG_GetError() << "\n";
+        isRunning = false;
+    }
+
     if (!window) {
         std::cerr << "SDL_CreateWindow Error: " << SDL_GetError() << "\n";
         isRunning = false;
@@ -24,6 +31,8 @@ Window::Window(const std::string& title, int width, int height) {
 }
 
 Window::~Window() {
+    IMG_Quit();
+
     if (window) {
         SDL_DestroyWindow(window);
     }
