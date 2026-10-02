@@ -50,6 +50,8 @@ add_executable(engine
     src/Renderer.cpp
     src/Input.cpp
     src/GameObject.cpp
+    src/Scene.cpp
+    src/TextureManager.cpp
 )
 
 target_include_directories(engine PRIVATE include)

@@ -10,7 +10,7 @@ public:
     // virtual позволяет нам в будущем создавать классы-наследники (например, Player или Enemy), 
     // которые будут менять поведение этих функций
     virtual ~GameObject() = default;
-    virtual void Updata(float dt);
+    virtual void Update(float dt);
     virtual void Draw(Renderer* renderer);
 
     //Основные свойсвта объекта

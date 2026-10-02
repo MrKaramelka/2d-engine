@@ -7,7 +7,7 @@ GameObject::GameObject(float x, float y, SDL_Texture* tex) {
 }
 
 // Базовое обновление логики (простое движение)
-void GameObject::Updata(float dt) {
+void GameObject::Update(float dt) {
     position += velocity * dt;
 }
 

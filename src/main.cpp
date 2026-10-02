@@ -3,6 +3,8 @@
 #include "Vec2.h"
 #include "Input.h"
 #include "GameObject.h"
+#include "Scene.h"
+#include "TextureManager.h"
 #include <iostream>
 
 int main(int argc, char* argv[]) {
@@ -11,11 +13,21 @@ int main(int argc, char* argv[]) {
     // Создаем рендерер и передаем ему сырое окно
     Renderer renderer(window.GetNativeWindow());
 
-    //Загружаем текстуру ДО начала главного цикла
-    SDL_Texture* playerTex = renderer.LoadTexture("assets/player.png");
+    //создаем менеджер текстур
+    TextureManager texManager(&renderer);
 
-    //создаем игрока
-    GameObject player(100.0f, 300.0f, playerTex);
+    texManager.Load("player", "assets/player.png");
+
+    //создаем пустую сцену
+    Scene scene;
+
+    //создаем игрока и отдаем сцене
+    GameObject* player = scene.AddObject(std::make_unique<GameObject>(100.0f, 300.0f, texManager.Get("player")));
+
+    // создадим еще 2 врагов
+    scene.AddObject(std::make_unique<GameObject>(600.0f, 200.0f, texManager.Get("player")));
+    scene.AddObject(std::make_unique<GameObject>(900.0f, 500.0f, texManager.Get("player")));
+
 
     // Главный цикл
     while (window.IsRunning()) {
@@ -26,39 +38,28 @@ int main(int argc, char* argv[]) {
         float dt = window.GetDeltaTime();
 
         //управление ввод
-        player.velocity = Vec2(0.0f, 0.0f);
+        player->velocity = Vec2(0.0f, 0.0f);
         float speed = 400.0f; // скорость пикселях/секунду
 
-        if (Input::IsKeyHeld(SDL_SCANCODE_W) || Input::IsKeyHeld(SDL_SCANCODE_UP)) {
-            player.velocity.y -= speed; // вверх
-        }
-        if (Input::IsKeyHeld(SDL_SCANCODE_S) || Input::IsKeyHeld(SDL_SCANCODE_DOWN)) {
-            player.velocity.y += speed; // вниз
-        }
-        if (Input::IsKeyHeld(SDL_SCANCODE_A) || Input::IsKeyHeld(SDL_SCANCODE_LEFT)) {
-            player.velocity.x -= speed; // влево
-        }
-        if (Input::IsKeyHeld(SDL_SCANCODE_D) || Input::IsKeyHeld(SDL_SCANCODE_RIGHT)) {
-            player.velocity.x += speed; // вправо
-        }
+        if (Input::IsKeyHeld(SDL_SCANCODE_W) || Input::IsKeyHeld(SDL_SCANCODE_UP)) player->velocity.y -= speed; // вверх
+        if (Input::IsKeyHeld(SDL_SCANCODE_S) || Input::IsKeyHeld(SDL_SCANCODE_DOWN)) player->velocity.y += speed; // вниз
+        if (Input::IsKeyHeld(SDL_SCANCODE_A) || Input::IsKeyHeld(SDL_SCANCODE_LEFT)) player->velocity.x -= speed; // влево
+        if (Input::IsKeyHeld(SDL_SCANCODE_D) || Input::IsKeyHeld(SDL_SCANCODE_RIGHT)) player->velocity.x += speed; // вправо
+        
         //объект сам изменяет скорость
-        player.Updata(dt);
+        scene.Update(dt);
 
         // 3. Отрисовка графики 
 
         renderer.Clear(); // Сначала стираем прошлый кадр
 
         //Отрисовка через класс
-        player.Draw(&renderer);
+        scene.Draw(&renderer);
 
         renderer.Present(); // Выводим новый кадр на экран
 
         // 4. Конец кадра
         window.Tick();
-    }
-
-    if (playerTex) {
-        SDL_DestroyTexture(playerTex);
     }
 
     std::cout << "Engine shut down successfully.\n";
