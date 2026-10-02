@@ -1,5 +1,6 @@
 #include "Window.h"
 #include "Renderer.h"
+#include "Vec2.h"
 #include <iostream>
 
 int main(int argc, char* argv[]) {
@@ -11,8 +12,9 @@ int main(int argc, char* argv[]) {
     //Загружаем текстуру ДО начала главного цикла
     SDL_Texture* playerTex = renderer.LoadTexture("assets/player.png");
 
-    // Переменная для хранения позиции нашего квадрата
-    float playerX = 100.0f;
+    // Задаем позицию и скорость с помощью наших векторов
+    Vec2 playerPos(100.0f, 300.0f);
+    Vec2 playerVelocity(200.0f, 150.0f); // Будет двигаться вправо и вниз
 
     // Главный цикл
     while (window.IsRunning()) {
@@ -22,7 +24,12 @@ int main(int argc, char* argv[]) {
         // 2. Обновление логики (здесь будет Update)
         float dt = window.GetDeltaTime();
 
-        playerX += 200.0f * dt;
+        //физика движения
+        playerPos += playerVelocity * dt;
+
+        // Чтобы картинка не улетала за экран, заставим её отскакивать от краев
+        if (playerPos.x > 1180.0f || playerPos.x < 0.0f) playerVelocity.x *= -1;
+        if (playerPos.y > 620.0f || playerPos.y < 0.0f) playerVelocity.y *= -1;
 
         // 3. Отрисовка графики 
 
@@ -30,7 +37,7 @@ int main(int argc, char* argv[]) {
 
         // Рисуем красный квадрат 100x100.
         // Кастуем rectX в int, так как монитор не может нарисовать "половину" пикселя
-        renderer.DrawTexture(playerTex, static_cast<int>(playerX), 300, 100, 100);
+        renderer.DrawTexture(playerTex, static_cast<int>(playerPos.x), static_cast<int>(playerPos.y), 100, 100);
 
         renderer.Present(); // Выводим новый кадр на экран
 
