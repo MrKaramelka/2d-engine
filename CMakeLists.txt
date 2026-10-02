@@ -12,8 +12,61 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+#---------------------------------------
+# Подключаем SDL2 через FeatchContent
+#----------------------------------------
+
+include(FetchContent)
+
+FetchContent_Declare(
+    SDL2
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG        release-2.30.2   # стабильная версия SDL2
+    GIT_SHALLOW    TRUE             # скачиваем только этот тег, быстрее
+)
+set(SDL_TEST OFF CACHE BOOL "" FORCE)
+set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(SDL2)
+
+# Подключаем SDL_image для работы с PNG и JPG
+FetchContent_Declare(
+    SDL2_image
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL_image.git
+    GIT_TAG        release-2.8.2
+    GIT_SHALLOW    TRUE
+)
+set(SDL2IMAGE_SAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL2IMAGE_TESTS OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(SDL2_image)
+
+#------------------------------------
+# Исполняемы файл
+#------------------------------------
+
+
 add_executable(engine
     src/main.cpp
+    src/Window.cpp
+    src/Renderer.cpp
+    src/Input.cpp
+    src/GameObject.cpp
+    src/Scene.cpp
+    src/TextureManager.cpp
 )
 
 target_include_directories(engine PRIVATE include)
+
+
+if(WIN32)
+    target_link_libraries(engine PRIVATE SDL2::SDL2main)
+endif()
+
+target_link_libraries(engine PRIVATE SDL2::SDL2 SDL2_image::SDL2_image)
+
+# Автоматически копируем все нужные .dll файлы рядом с нашим .exe после компиляции
+add_custom_command(TARGET engine POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_RUNTIME_DLLS:engine>
+        $<TARGET_FILE_DIR:engine>
+    COMMAND_EXPAND_LISTS
+)
