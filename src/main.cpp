@@ -1,6 +1,7 @@
 #include "Window.h"
 #include "Renderer.h"
 #include "Vec2.h"
+#include "Input.h"
 #include <iostream>
 
 int main(int argc, char* argv[]) {
@@ -14,7 +15,6 @@ int main(int argc, char* argv[]) {
 
     // Задаем позицию и скорость с помощью наших векторов
     Vec2 playerPos(100.0f, 300.0f);
-    Vec2 playerVelocity(200.0f, 150.0f); // Будет двигаться вправо и вниз
 
     // Главный цикл
     while (window.IsRunning()) {
@@ -24,12 +24,24 @@ int main(int argc, char* argv[]) {
         // 2. Обновление логики (здесь будет Update)
         float dt = window.GetDeltaTime();
 
-        //физика движения
-        playerPos += playerVelocity * dt;
+        //управление ввод
+        Vec2 playerVelocity(0.0f, 0.0f);
+        float speed = 400.0f; // скорость пикселях/секунду
 
-        // Чтобы картинка не улетала за экран, заставим её отскакивать от краев
-        if (playerPos.x > 1180.0f || playerPos.x < 0.0f) playerVelocity.x *= -1;
-        if (playerPos.y > 620.0f || playerPos.y < 0.0f) playerVelocity.y *= -1;
+        if (Input::IsKeyHeld(SDL_SCANCODE_W) || Input::IsKeyHeld(SDL_SCANCODE_UP)) {
+            playerVelocity.y -= speed; // вверх
+        }
+        if (Input::IsKeyHeld(SDL_SCANCODE_S) || Input::IsKeyHeld(SDL_SCANCODE_DOWN)) {
+            playerVelocity.y += speed; // вниз
+        }
+        if (Input::IsKeyHeld(SDL_SCANCODE_A) || Input::IsKeyHeld(SDL_SCANCODE_LEFT)) {
+            playerVelocity.x -= speed; // влево
+        }
+        if (Input::IsKeyHeld(SDL_SCANCODE_D) || Input::IsKeyHeld(SDL_SCANCODE_RIGHT)) {
+            playerVelocity.x += speed; // вправо
+        }
+
+        playerPos += playerVelocity * dt;
 
         // 3. Отрисовка графики 
 

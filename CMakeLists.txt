@@ -48,6 +48,7 @@ add_executable(engine
     src/main.cpp
     src/Window.cpp
     src/Renderer.cpp
+    src/Input.cpp
 )
 
 target_include_directories(engine PRIVATE include)
