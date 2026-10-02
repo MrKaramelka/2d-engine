@@ -49,6 +49,7 @@ add_executable(engine
     src/Window.cpp
     src/Renderer.cpp
     src/Input.cpp
+    src/GameObject.cpp
 )
 
 target_include_directories(engine PRIVATE include)
