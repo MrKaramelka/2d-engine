@@ -3,6 +3,7 @@
 #include "Vec2.h"
 #include "Input.h"
 #include "GameObject.h"
+#include "AnimatedGameObject.h"
 #include "Scene.h"
 #include "TextureManager.h"
 #include <iostream>
@@ -16,17 +17,17 @@ int main(int argc, char* argv[]) {
     //создаем менеджер текстур
     TextureManager texManager(&renderer);
 
-    texManager.Load("player", "assets/player.png");
+    texManager.Load("player_anim", "assets/player_mini_anim.png");
 
     //создаем пустую сцену
     Scene scene;
 
     //создаем игрока и отдаем сцене
-    GameObject* player = scene.AddObject(std::make_unique<GameObject>(100.0f, 300.0f, texManager.Get("player")));
+    GameObject* player = scene.AddObject(std::make_unique<AnimatedGameObject>(100.0f, 300.0f, texManager.Get("player_anim"), 58, 70, 4, 0.1f));
 
     // создадим еще 2 врагов
-    scene.AddObject(std::make_unique<GameObject>(600.0f, 200.0f, texManager.Get("player")));
-    scene.AddObject(std::make_unique<GameObject>(900.0f, 500.0f, texManager.Get("player")));
+    // scene.AddObject(std::make_unique<GameObject>(600.0f, 200.0f, texManager.Get("player")));
+    // scene.AddObject(std::make_unique<GameObject>(900.0f, 500.0f, texManager.Get("player")));
 
 
     // Главный цикл
@@ -39,7 +40,7 @@ int main(int argc, char* argv[]) {
 
         //управление ввод
         player->velocity = Vec2(0.0f, 0.0f);
-        float speed = 400.0f; // скорость пикселях/секунду
+        float speed = 200.0f; // скорость пикселях/секунду
 
         if (Input::IsKeyHeld(SDL_SCANCODE_W) || Input::IsKeyHeld(SDL_SCANCODE_UP)) player->velocity.y -= speed; // вверх
         if (Input::IsKeyHeld(SDL_SCANCODE_S) || Input::IsKeyHeld(SDL_SCANCODE_DOWN)) player->velocity.y += speed; // вниз

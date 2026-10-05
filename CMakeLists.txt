@@ -52,6 +52,7 @@ add_executable(engine
     src/GameObject.cpp
     src/Scene.cpp
     src/TextureManager.cpp
+    src/AnimatedGameObject.cpp
 )
 
 target_include_directories(engine PRIVATE include)

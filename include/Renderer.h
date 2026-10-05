@@ -17,4 +17,7 @@ public:
     //Новые методы для текстур:
     SDL_Texture* LoadTexture(const std::string& path);
     void DrawTexture(SDL_Texture* texture, int x, int y, int w, int h);
+
+    //новый метод (вырезет кусок картинки)
+    void DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int dectX, int destY, int destW, int destH);
 };

@@ -60,3 +60,12 @@ void Renderer::DrawTexture(SDL_Texture* texture, int x, int y, int w, int h) {
     // SDL_RenderCopy копирует текстуру на экран в заданный прямоугольник
     SDL_RenderCopy(sdlRenderer, texture, nullptr, &destRect);
 }
+
+void Renderer::DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int destX, int destY, int destW, int destH) {
+    if (!texture) return;
+
+    SDL_Rect srcRect = {srcX, srcY, srcW, srcH}; //что вырезем из текстуры
+    SDL_Rect destRect = {destX, destY, destW, destH}; // Куда и какого размера рисуем
+
+    SDL_RenderCopy(sdlRenderer, texture, &srcRect, &destRect);
+}
