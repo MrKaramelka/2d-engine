@@ -53,6 +53,8 @@ add_executable(engine
     src/Scene.cpp
     src/TextureManager.cpp
     src/AnimatedGameObject.cpp
+    src/Physics.cpp
+    src/Camera2D.cpp
 )
 
 target_include_directories(engine PRIVATE include)

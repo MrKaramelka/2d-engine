@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL.h>
 #include <string>
+#include <Camera2D.h>
 
 class Renderer {
 private:
@@ -16,8 +17,8 @@ public:
 
     //Новые методы для текстур:
     SDL_Texture* LoadTexture(const std::string& path);
-    void DrawTexture(SDL_Texture* texture, int x, int y, int w, int h);
+    void DrawTexture(SDL_Texture* texture, int x, int y, int w, int h, const Camera2D* camera = nullptr);
 
     //новый метод (вырезет кусок картинки)
-    void DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int dectX, int destY, int destW, int destH);
+    void DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int dectX, int destY, int destW, int destH, const Camera2D* camera = nullptr);
 };

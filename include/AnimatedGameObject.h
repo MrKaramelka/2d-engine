@@ -14,5 +14,5 @@ public:
     AnimatedGameObject(float x, float y, SDL_Texture* tex, int frameWidth, int frameHeight, int numFrames, float frameDuration);
 
     void Update(float dt) override; // override - позволяет переопределить метод исключая ошибки
-    void Draw(Renderer* renderer) override;
+    void Draw(Renderer* renderer, const Camera2D* camera = nullptr) override;
 };

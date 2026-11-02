@@ -53,19 +53,35 @@ SDL_Texture* Renderer::LoadTexture(const std::string& path) {
     return texture;
 }
 
-void Renderer::DrawTexture(SDL_Texture* texture, int x, int y, int w, int h) {
+void Renderer::DrawTexture(SDL_Texture* texture, int x, int y, int w, int h, const Camera2D* camera) {
     if (!texture) return; // если текстура пустая
 
-    SDL_Rect destRect = {x, y, w, h};
+    int renderX = x;
+    int renderY = y;
+
+    if (camera) {
+        renderX -= static_cast<int>(camera->position.x);
+        renderY -= static_cast<int>(camera->position.y);
+    }
+
+    SDL_Rect dest = {renderX, renderY, w, h};
     // SDL_RenderCopy копирует текстуру на экран в заданный прямоугольник
-    SDL_RenderCopy(sdlRenderer, texture, nullptr, &destRect);
+    SDL_RenderCopy(sdlRenderer, texture, nullptr, &dest);
 }
 
-void Renderer::DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int destX, int destY, int destW, int destH) {
+void Renderer::DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int destX, int destY, int destW, int destH, const Camera2D* camera) {
     if (!texture) return;
 
+    int renderX = destX;
+    int renderY = destY;
+
+    if (camera) {
+        renderX -= static_cast<int>(camera->position.x);
+        renderY -= static_cast<int>(camera->position.y);
+    }
+
     SDL_Rect srcRect = {srcX, srcY, srcW, srcH}; //что вырезем из текстуры
-    SDL_Rect destRect = {destX, destY, destW, destH}; // Куда и какого размера рисуем
+    SDL_Rect destRect = {renderX, renderY, destW, destH}; // Куда и какого размера рисуем
 
     SDL_RenderCopy(sdlRenderer, texture, &srcRect, &destRect);
 }

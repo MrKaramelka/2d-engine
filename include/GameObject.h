@@ -11,7 +11,9 @@ public:
     // которые будут менять поведение этих функций
     virtual ~GameObject() = default;
     virtual void Update(float dt);
-    virtual void Draw(Renderer* renderer);
+    virtual void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
+
+    SDL_Rect GetCollider() const; //колизии
 
     //Основные свойсвта объекта
     Vec2 position;
@@ -19,4 +21,6 @@ public:
     SDL_Texture* texture = nullptr;
     int width = 100;
     int height = 100;
+
+    bool isSolid = false;
 };

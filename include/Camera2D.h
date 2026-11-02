@@ -1,0 +1,44 @@
+#pragma once
+#include "Vec2.h"
+#include <SDL.h>
+
+enum class CameraMode {
+    LockedToPoint,
+    DirectFollow,
+    SmothFollow
+};
+
+class Camera2D {
+private:
+    CameraMode mode = CameraMode::DirectFollow;
+
+    // цель для слежения
+    const Vec2* targetPosition = nullptr;
+    int targetWidth = 0;
+    int targetHeight = 0;
+
+    Vec2 lockedPoint{0.0f, 0.0f};
+
+    float smoothness = 5.0f;
+
+public:
+    Camera2D(int screenWidth, int screenHeight);
+
+    // режим
+    void SetMode(CameraMode newMode);
+
+    // приязка к карте
+    void LockAt(const Vec2& point);
+
+    //привязка к объекту
+    void SetTarget(const Vec2* targetPos, int targetW, int targetH);
+
+    // настройка плавности 
+    void SetSmooth(float value);
+
+    void Update(float dt);
+
+    Vec2 position; // левый верхний угол камеры
+    int viewportWidth;
+    int viewportHeight;
+};

@@ -12,5 +12,7 @@ public:
     GameObject* AddObject(std::unique_ptr<GameObject> obj);
 
     void Update(float dt);
-    void Draw(Renderer* renderer);
+    void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
+
+    bool CheckCollision(const GameObject* target) const;
 };

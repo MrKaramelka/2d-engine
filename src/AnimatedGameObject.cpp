@@ -41,12 +41,12 @@ void AnimatedGameObject::Update(float dt) {
     }
 }
 
-void AnimatedGameObject::Draw(Renderer* renderer) {
+void AnimatedGameObject::Draw(Renderer* renderer, const Camera2D* camera) {
     if (texture && renderer) {
         // Вычисляем координату X на спрайтшите, где начинается текущий кадр
         int srcX = currentFrame * frameWidth;
         int srcY = currentRow * frameHeight; // кадры зависят от ряда
 
-        renderer->DrawTexture(texture, srcX, srcY, frameWidth, frameHeight, static_cast<int>(position.x), static_cast<int>(position.y), width, height);
+        renderer->DrawTexture(texture, srcX, srcY, frameWidth, frameHeight, static_cast<int>(position.x), static_cast<int>(position.y), width, height, camera);
     }
 }
