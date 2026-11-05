@@ -55,6 +55,7 @@ add_executable(engine
     src/AnimatedGameObject.cpp
     src/Physics.cpp
     src/Camera2D.cpp
+    src/Tilemap.cpp
 )
 
 target_include_directories(engine PRIVATE include)
