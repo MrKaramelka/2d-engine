@@ -25,6 +25,29 @@ void Camera2D::SetSmooth(float value) {
     smoothness = value;
 }
 
+void Camera2D::SetBounds(float minX, float minY, float maxX, float maxY) {
+    hasBounds = true;
+    boundMinX = minX;
+    boundMinY = minY;
+    boundMaxX = maxX - viewportWidth;
+    boundMaxY = maxY - viewportHeight;
+
+    // если размер карты меньше размера окна фиксируем каиеру на минимуме
+    if (boundMaxX < boundMinX) boundMaxX = boundMinX;
+    if (boundMaxY < boundMinY) boundMaxY = boundMinY;
+}
+
+void Camera2D::DisableBounds() {
+    hasBounds = false;
+}
+
+void Camera2D::ClampPosition() {
+    if (!hasBounds) return;
+
+    position.x = std::clamp(position.x, boundMinX, boundMaxX);
+    position.y = std::clamp(position.y, boundMinY, boundMaxY);
+}
+
 void Camera2D::Update(float dt) {
     switch (mode) {
         case CameraMode::LockedToPoint: {
@@ -49,4 +72,7 @@ void Camera2D::Update(float dt) {
             break;
         }
     }
+
+    // после вычисления новой позиции
+    ClampPosition();
 }

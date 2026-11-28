@@ -53,3 +53,7 @@ void Scene::Draw(Renderer* renderer, const Camera2D* camera) {
         obj->Draw(renderer, camera);
     }
 }
+
+void Scene::Clear() {
+    objects.clear();
+}

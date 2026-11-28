@@ -8,14 +8,22 @@
 #include "TextureManager.h"
 #include "Physics.h"
 #include "Tilemap.h"
+#include "LevelManager.h"
 #include <Camera2D.h>
 #include <iostream>
 
 int main(int argc, char* argv[]) {
-    Window window("2D Engine - Egor", 1280, 720);
+
+    const int SCREEN_WIDTH = 1280;
+    const int SCREEN_HEIGHT = 720;
+
+    Window window("2D Engine - Egor", SCREEN_WIDTH, SCREEN_HEIGHT);
 
     // Создаем рендерер и передаем ему сырое окно
     Renderer renderer(window.GetNativeWindow());
+
+
+    //===========================================================================
 
     //создаем менеджер текстур
     TextureManager texManager(&renderer);
@@ -23,45 +31,53 @@ int main(int argc, char* argv[]) {
     texManager.Load("player_anim", "assets/player_mini_anim.png");
     texManager.Load("box", "assets/box (3).png");
 
+    texManager.Load("tileset", "assets/tile_grass2.png");
+
+    //===========================================================================
+
     //создаем пустую сцену
     Scene scene;
-
-    //===========================================================================
-    // подгрузка уровней
-    std::vector<std::vector<int>> levelData = {
-        {0, 1, 1, 1, 1, 1, 1, 1, 1, 2},
-        {3, 4, 4, 4, 4, 4, 4, 4, 4, 5},
-        {3, 4, 4, 4, 4, 4, 4, 4, 4, 5},
-        {3, 4, 4, 4, 4, 4, 4, 4, 4, 5},
-        {6, 7, 7, 7, 7, 7, 7, 7, 7, 8}
-    };
-
-    texManager.Load("tileset", "assets/tile_grass2.png");
-    if (!texManager.Get("tileset")) {
-        std::cout << "ОШИБКА: tileset.png не найден в папке assets!" << std::endl;
-    }
+    // камера
+    Camera2D camera(SCREEN_WIDTH, SCREEN_HEIGHT);
+    camera.SetMode(CameraMode::SmothFollow);
 
     Tilemap tilemap(128, texManager.Get("tileset"), 14, 14); // размер тайла который будет отображаться на картинке
-    tilemap.LoadMap(levelData);
+    
+    LevelManager levelManager(scene, tilemap, camera, texManager);
+    levelManager.AddLevel({"levels/level1.csv", Vec2{150.0f, 150.0f}, 1, 
+        {
+            {"box", Vec2{500.0f, 300.0f}, true},
+            {"box", Vec2{1500.0f, 400.0f}, true}
+        }
+    });
+    levelManager.AddLevel({"levels/level2.csv", Vec2{200.0f, 300.0f}, 1,
+        {
+            {"box", Vec2{350.0f, 250.0f}, true}
+        }
+    });
 
-    // автоматически создаем твердость стен
-    tilemap.PopulateColliders(scene, 1);
+    // указатель на игрока
+    GameObject* player = nullptr;
 
-    //===========================================================================
+    // Лямбда для создания игрока и привязки камеры после загрузки уровня
+    auto spawnPlayer = [&]() {
+        Vec2 spawn = levelManager.GetCurrentSpawnPoint();
+        auto p = std::make_unique<AnimatedGameObject>(spawn.x, spawn.y, texManager.Get("player_anim"), 58, 70, 4, 0.1f);
+        player = scene.AddObject(std::move(p));
+        camera.SetTarget(&player->position, player->width, player->height);
+    };
 
-    //создаем игрока и отдаем сцене
-    GameObject* player = scene.AddObject(std::make_unique<AnimatedGameObject>(200.0f, 400.0f, texManager.Get("player_anim"), 58, 70, 4, 0.1f));
+    // 5. Загрузка стартового уровня (индекс 0 -> level1.csv)
+    if (levelManager.LoadLevel(0)) {
+        spawnPlayer();
+    }
+    else {
+        std::cerr << "Critical Error: Could not load initial level!\n";
+        return -1;
+    }
 
-    GameObject* box1 = scene.AddObject(std::make_unique<GameObject>(500.0f, 300.0f, texManager.Get("box")));
-    box1->isSolid = true; // жесткость объекту
-
-    GameObject* box2 = scene.AddObject(std::make_unique<GameObject>(1500.0f, 400.0f, texManager.Get("box")));
-    box2->isSolid = true; // жесткость объекту
-
-    // камера
-    Camera2D camera(1280, 720);
-    camera.SetTarget(&player->position, player->width, player->height);
-    camera.SetMode(CameraMode::SmothFollow);
+    bool nWasPressed = false;
+    bool rWasPressed = false;
 
     // Главный цикл
     while (window.IsRunning()) {
@@ -70,6 +86,24 @@ int main(int argc, char* argv[]) {
 
         // 2. Обновление логики (здесь будет Update)
         float dt = window.GetDeltaTime();
+
+        // Переключение уровней (срабатывает 1 раз при нажатии)
+        bool nPressed = Input::IsKeyHeld(SDL_SCANCODE_N);
+        if (nPressed && !nWasPressed) {
+            if (levelManager.LoadNextLevel()) {
+                spawnPlayer();
+            }
+        }
+        nWasPressed = nPressed;
+
+        // Рестарт текущего уровня
+        bool rPressed = Input::IsKeyHeld(SDL_SCANCODE_R);
+        if (rPressed && !rWasPressed) {
+            if (levelManager.ReloadCurrentLevel()) {
+                spawnPlayer();
+            }
+        }
+        rWasPressed = rPressed;
 
         // управление режимами камеры (тест)
         if (Input::IsKeyHeld(SDL_SCANCODE_1)) {

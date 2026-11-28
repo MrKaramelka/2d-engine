@@ -56,6 +56,7 @@ add_executable(engine
     src/Physics.cpp
     src/Camera2D.cpp
     src/Tilemap.cpp
+    src/LevelManager.cpp
 )
 
 target_include_directories(engine PRIVATE include)
@@ -72,5 +73,8 @@ add_custom_command(TARGET engine POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         $<TARGET_RUNTIME_DLLS:engine>
         $<TARGET_FILE_DIR:engine>
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/levels
+        $<TARGET_FILE_DIR:engine>/levels
     COMMAND_EXPAND_LISTS
 )

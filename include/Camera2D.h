@@ -21,6 +21,15 @@ private:
 
     float smoothness = 5.0f;
 
+    //границы карты
+    bool hasBounds = false;
+    float boundMinX = 0.0f;
+    float boundMinY = 0.0f;
+    float boundMaxX = 0.0f;
+    float boundMaxY = 0.0f;
+
+    void ClampPosition(); // перемещение камеры относитьло игрового поля
+
 public:
     Camera2D(int screenWidth, int screenHeight);
 
@@ -35,6 +44,9 @@ public:
 
     // настройка плавности 
     void SetSmooth(float value);
+    // установление границ карты
+    void SetBounds(float minX, float minY, float maxX, float maxY);
+    void DisableBounds(); // включает и отключает свободное перемещение камеры
 
     void Update(float dt);
 

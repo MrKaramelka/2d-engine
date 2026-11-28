@@ -2,6 +2,8 @@
 #include "GameObject.h"
 #include <algorithm>
 #include <iostream>
+#include <fstream>
+#include <sstream>
 
 Tilemap::Tilemap(int worldTileSize, SDL_Texture* tileset, int sourceTileWidth = 64, int sourceTileHeight = 64) : worldTileSize(worldTileSize), tileset(tileset), srcTileW(sourceTileWidth), srcTileH(sourceTileHeight) {
     if (tileset && srcTileW > 0) {
@@ -23,6 +25,45 @@ void Tilemap::LoadMap(const std::vector<std::vector<int>>& mapData) {
     cols = rows > 0 ? static_cast<int>(map[0].size()) : 0;
 }
 
+bool Tilemap::LoadFromFile(const std::string& filepath) {
+    std::fstream file(filepath);
+    if (!file.is_open()) {
+        std::cerr << "Tile Error: Could bot open file: " << filepath << "\n";
+        return false;
+    }
+
+    std::vector<std::vector<int>> newMap;
+    std::string line;
+
+    while(getline(file, line)) {
+        if (line.empty()) continue;
+
+        std::vector<int> row;
+        std::stringstream ss(line);
+        std::string value;
+
+        while(getline(ss, value, ',')) {
+            
+            value.erase(std::remove_if(value.begin(), value.end(), ::isspace), value.end());
+            if (!value.empty()) {
+                row.push_back(std::stoi(value));
+            }
+        }
+
+        if (!row.empty()) {
+            newMap.push_back(row);
+        }
+    }
+
+    if(newMap.empty()) {
+        std::cerr << "Tile Error: File was empty or corrupt: " << filepath << "\n";
+        return false;
+    }
+
+    LoadMap(newMap);
+    return true;
+}
+
 void Tilemap::PopulateColliders(Scene& scene, int solidTileID) {
     for (int r = 0; r < rows; ++r) {
         for (int c = 0; c < cols; ++c) {
@@ -42,6 +83,12 @@ void Tilemap::PopulateColliders(Scene& scene, int solidTileID) {
             }
         }
     }
+}
+
+void Tilemap::ApplyBoundsToCamera(Camera2D& camera) const {
+    float mapPixelWidth = static_cast<float>(cols * worldTileSize);
+    float mapPixelHeight = static_cast<float>(rows * worldTileSize);
+    camera.SetBounds(0.0f, 0.0f, mapPixelWidth, mapPixelHeight);
 }
 
 void Tilemap::Draw(Renderer* renderer, const Camera2D* camera) {

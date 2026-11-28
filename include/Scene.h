@@ -15,4 +15,7 @@ public:
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
 
     bool CheckCollision(const GameObject* target) const;
+
+    //очистка сцены
+    void Clear();
 };
