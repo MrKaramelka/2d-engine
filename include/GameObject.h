@@ -12,6 +12,8 @@ public:
     virtual ~GameObject() = default;
     virtual void Update(float dt);
     virtual void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
+    //взаимодействие с объектами
+    virtual bool TryInteract(const GameObject&) {return false;}
 
     SDL_Rect GetCollider() const; //колизии
 
@@ -23,4 +25,5 @@ public:
     int height = 100;
 
     bool isSolid = false;
+    bool movementBlocked = false;
 };

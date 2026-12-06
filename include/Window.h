@@ -1,6 +1,7 @@
-#pragma one
+#pragma once
 #include <SDL.h>
 #include <string>
+#include <functional>
 
 class Window {
 private:
@@ -14,7 +15,7 @@ public:
     Window (const std::string& title, int width, int height);
     ~Window();
 
-    bool ProcessEvents(); // Обработка ввода (крестик, Escape)
+    bool ProcessEvents(const std::function<void(const SDL_Event&)>& onEvent = {}); // Обработка ввода (крестик, Escape)
     void Tick(); // Обновление окна и подсчет времени
     bool IsRunning() const {return isRunning;}
 

@@ -1,4 +1,5 @@
 #include "LevelManager.h"
+#include "Door.h"
 #include <iostream>
 
 LevelManager::LevelManager(Scene& scene, Tilemap& tilemap, Camera2D& camera, TextureManager& texManager) :
@@ -30,8 +31,18 @@ bool LevelManager::LoadLevel(int index) {
 
     // создаем статические обекты
     for (const auto& objCfg : cfg.objects) {
+
+        SDL_Texture* texture = texManager.Get(objCfg.textureKey);
+
+        if (objCfg.type == ObjectSpawnType::Door) {
+            scene.AddObject(std::make_unique<Door>(
+                objCfg.position.x, objCfg.position.y, texture
+            ));
+            continue;
+        }
+
         auto obj = std::make_unique<GameObject>(
-            objCfg.position.x, objCfg.position.y, texManager.Get(objCfg.textureKey)
+            objCfg.position.x, objCfg.position.y, texture
         );
         obj->isSolid = objCfg.isSolid;
         scene.AddObject(std::move(obj));
@@ -62,4 +73,11 @@ Vec2 LevelManager::GetCurrentSpawnPoint() const {
         return levels[currentLevelIndex].playerSpawn;
     }
     return Vec2{100.0f, 100.0f};
+}
+
+int LevelManager::GetCurrentExitTileID() const {
+    if (currentLevelIndex >= 0 && static_cast<int>(levels.size())) {
+        return levels[currentLevelIndex].exitTileID;
+    }
+    return -1;
 }

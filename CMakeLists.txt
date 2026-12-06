@@ -39,6 +39,34 @@ set(SDL2IMAGE_SAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL2IMAGE_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(SDL2_image)
 
+#Работы с музыкой
+FetchContent_Declare(
+    SDL2_mixer
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer.git
+    GIT_TAG        release-2.8.1
+    GIT_SHALLOW    TRUE
+)
+
+set(SDL2MIXER_SAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL2MIXER_MOD OFF CACHE BOOL "" FORCE)
+set(SDL2MIXER_MIDI OFF CACHE BOOL "" FORCE)
+set(SDL2MIXER_OPUS OFF CACHE BOOL "" FORCE)
+set(SDL2MIXER_WAVPACK OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(SDL2_mixer)
+
+#Работа с текстами 
+FetchContent_Declare(
+    SDL2_ttf
+    URL https://www.libsdl.org/projects/SDL_ttf/release/SDL2_ttf-2.22.0.tar.gz
+)
+
+set(SDL2TTF_VENDORED ON CACHE BOOL "" FORCE)
+set(SDL2TTF_SAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL2TTF_HARFBUZZ OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(SDL2_ttf)
+
 #------------------------------------
 # Исполняемы файл
 #------------------------------------
@@ -57,6 +85,9 @@ add_executable(engine
     src/Camera2D.cpp
     src/Tilemap.cpp
     src/LevelManager.cpp
+    src/Door.cpp
+    src/AudioManager.cpp
+    src/TextLabel.cpp
 )
 
 target_include_directories(engine PRIVATE include)
@@ -66,7 +97,12 @@ if(WIN32)
     target_link_libraries(engine PRIVATE SDL2::SDL2main)
 endif()
 
-target_link_libraries(engine PRIVATE SDL2::SDL2 SDL2_image::SDL2_image)
+target_link_libraries(engine PRIVATE 
+    SDL2::SDL2 
+    SDL2_image::SDL2_image
+    SDL2_mixer::SDL2_mixer  
+    SDL2_ttf::SDL2_ttf  
+)
 
 # Автоматически копируем все нужные .dll файлы рядом с нашим .exe после компиляции
 add_custom_command(TARGET engine POST_BUILD

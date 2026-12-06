@@ -28,19 +28,28 @@ bool Scene::CheckCollision(const GameObject* target) const {
 void Scene::Update(float dt) {
     for (auto& obj : objects) {
         // если обект не подвижен, просто вызываем Update
-        if (obj->velocity.x != 0.0f || obj->velocity.y != 0.0f) {
-            // Движение по оси x
+        obj->movementBlocked = false;
+        // вектор движения
+        float moveX = obj->velocity.x * dt;
+        float moveY = obj->velocity.y * dt;
+        // если не стоит проверяем на коллизии
+        if (moveX != 0.0f) {
             float oldX = obj->position.x;
-            obj->position.x += obj->velocity.x * dt;
+            obj->position.x += moveX;
+
             if (CheckCollision(obj.get())) {
                 obj->position.x = oldX;
+                obj->movementBlocked = true;
             }
-
-            //Движение по оси y
+        }
+        // если не стоит проверяем на коллизии
+        if (moveY != 0.0f) {
             float oldY = obj->position.y;
-            obj->position.y += obj->velocity.y * dt;
+            obj->position.y += moveY;
+            
             if (CheckCollision(obj.get())) {
                 obj->position.y = oldY;
+                obj->movementBlocked = true;
             }
         }
         // остальная логика
@@ -52,6 +61,16 @@ void Scene::Draw(Renderer* renderer, const Camera2D* camera) {
     for (auto& obj : objects) {
         obj->Draw(renderer, camera);
     }
+}
+
+bool Scene::TryInteract(const GameObject& actor) {
+    for (const auto& obj: objects) {
+        if (obj.get() != &actor && obj->TryInteract(actor)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void Scene::Clear() {

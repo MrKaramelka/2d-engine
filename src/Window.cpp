@@ -39,7 +39,7 @@ Window::~Window() {
     SDL_Quit();
 }
 
-bool Window::ProcessEvents() {
+bool Window::ProcessEvents(const std::function<void(const SDL_Event&)>& onEvent) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_QUIT) {
@@ -50,6 +50,9 @@ bool Window::ProcessEvents() {
                 isRunning = false;
             }
         }
+        if (onEvent) {
+            onEvent(event);
+        }
     }
     return isRunning;
 }
@@ -58,13 +61,12 @@ void Window::Tick() {
     // Подсчет Delta Time (dt)
     Uint64 currentTime = SDL_GetPerformanceCounter();
     deltaTime = (currentTime - lastTime) / (float)SDL_GetPerformanceFrequency();
-    lastTime = currentTime;
 
     // Временное ограничение кадров (~60 FPS)
     if (deltaTime < 0.016f) {
         SDL_Delay(static_cast<Uint32>((0.016f - deltaTime) * 1000.0f));
         currentTime = SDL_GetPerformanceCounter();
         deltaTime = (currentTime - lastTime) / (float)SDL_GetPerformanceFrequency();
-        lastTime = currentTime;
     }
+    lastTime = currentTime;
 }

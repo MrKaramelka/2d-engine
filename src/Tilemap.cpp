@@ -133,3 +133,22 @@ void Tilemap::Draw(Renderer* renderer, const Camera2D* camera) {
         }
     }
 }
+
+TileCell Tilemap::GetCellAt(float worldX, float worldY) const {
+    if (worldX < 0.0f || worldY < 0.0f || worldTileSize <= 0) {
+        return {};
+    }
+
+    int row = static_cast<int>(worldY) / worldTileSize;
+    int col = static_cast<int>(worldX) / worldTileSize;
+
+    if (row >= rows  || col >= cols) {
+        return {};
+    }
+
+    return {row, col, map[row][col]};
+}
+
+int Tilemap::GetTileAt(float worldX, float worldY) const {
+    return GetCellAt(worldX, worldY).id;
+}

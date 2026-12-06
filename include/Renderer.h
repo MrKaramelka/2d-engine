@@ -21,4 +21,9 @@ public:
 
     //новый метод (вырезет кусок картинки)
     void DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int dectX, int destY, int destW, int destH, const Camera2D* camera = nullptr);
+
+    //создание текстур например(текст)
+    SDL_Texture* CreateTexture(SDL_Surface* surface) {
+        return SDL_CreateTextureFromSurface(sdlRenderer, surface);
+    }
 };

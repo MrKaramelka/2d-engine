@@ -7,16 +7,23 @@
 #include "Vec2.h"
 #include "TextureManager.h"
 
+enum class ObjectSpawnType {
+    Static,
+    Door
+};
+
 struct ObjectSpawn {
     std::string textureKey; // ключ текстуры
     Vec2 position;
     bool isSolid = true;
+    ObjectSpawnType type = ObjectSpawnType::Static;
 };
 
 struct LevelConfig {
     std::string mapPath;
     Vec2 playerSpawn;
     int solidTileID = 1;
+    int  exitTileID = 10; // ID тайла перехода
     std::vector<ObjectSpawn> objects; // список обектов для уровня
 };
 
@@ -48,4 +55,5 @@ public:
     int GetCurrentLevelIndex() const {return currentLevelIndex; }
     Vec2 GetCurrentSpawnPoint() const;
 
+    int GetCurrentExitTileID() const;
 };

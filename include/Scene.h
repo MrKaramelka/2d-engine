@@ -14,6 +14,9 @@ public:
     void Update(float dt);
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
 
+    //взаимодействие с объектами
+    bool TryInteract(const GameObject& actor);
+
     bool CheckCollision(const GameObject* target) const;
 
     //очистка сцены
