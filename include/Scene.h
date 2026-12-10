@@ -1,6 +1,8 @@
 #pragma once
 #include "GameObject.h"
+#include "Pickup.h"
 #include <vector>
+#include <functional>
 #include <memory>
 
 class Scene {
@@ -15,9 +17,11 @@ public:
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
 
     //взаимодействие с объектами
-    bool TryInteract(const GameObject& actor);
+    bool TryInteract(const GameObject& actor, SDL_Scancode key);
 
     bool CheckCollision(const GameObject* target) const;
+
+    bool TryCollectPickup(const GameObject& collector, const std::function<bool(const Pickup&)>& tryApply);
 
     //очистка сцены
     void Clear();

@@ -63,9 +63,9 @@ void Scene::Draw(Renderer* renderer, const Camera2D* camera) {
     }
 }
 
-bool Scene::TryInteract(const GameObject& actor) {
+bool Scene::TryInteract(const GameObject& actor, SDL_Scancode key) {
     for (const auto& obj: objects) {
-        if (obj.get() != &actor && obj->TryInteract(actor)) {
+        if (obj.get() != &actor && obj->TryInteract(actor, key)) {
             return true;
         }
     }
@@ -75,4 +75,24 @@ bool Scene::TryInteract(const GameObject& actor) {
 
 void Scene::Clear() {
     objects.clear();
+}
+
+bool Scene::TryCollectPickup(
+    const GameObject& collector,
+    const std::function<bool(const Pickup&)>& tryApply) {
+    const SDL_Rect collectorRect = collector.GetCollider();
+
+    for (auto it = objects.begin(); it != objects.end(); ++it) {
+        const auto* pickup = dynamic_cast<const Pickup*>(it->get());
+        if (!pickup) {
+            continue;
+        }
+
+        if (Physics::CheckAABB(collectorRect, pickup->GetCollider()) && tryApply(*pickup)) {
+            objects.erase(it);
+            return true;
+        }
+    }
+
+    return false;
 }

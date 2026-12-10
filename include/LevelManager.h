@@ -6,10 +6,12 @@
 #include "Camera2D.h"
 #include "Vec2.h"
 #include "TextureManager.h"
+#include "Interactable.h"
 
 enum class ObjectSpawnType {
     Static,
-    Door
+    Interactable,
+    Pickup
 };
 
 struct ObjectSpawn {
@@ -17,6 +19,8 @@ struct ObjectSpawn {
     Vec2 position;
     bool isSolid = true;
     ObjectSpawnType type = ObjectSpawnType::Static;
+    std::string pickupId{}; // поле обектов для подбора
+    InteractionConfig interaction{}; // поле обектов для взаимодействия
 };
 
 struct LevelConfig {

@@ -1,5 +1,5 @@
 #include "LevelManager.h"
-#include "Door.h"
+#include "Pickup.h"
 #include <iostream>
 
 LevelManager::LevelManager(Scene& scene, Tilemap& tilemap, Camera2D& camera, TextureManager& texManager) :
@@ -34,10 +34,24 @@ bool LevelManager::LoadLevel(int index) {
 
         SDL_Texture* texture = texManager.Get(objCfg.textureKey);
 
-        if (objCfg.type == ObjectSpawnType::Door) {
-            scene.AddObject(std::make_unique<Door>(
-                objCfg.position.x, objCfg.position.y, texture
+        if (objCfg.type == ObjectSpawnType::Pickup) {
+            scene.AddObject(std::make_unique<Pickup>(
+                objCfg.position.x, objCfg.position.y, objCfg.pickupId, texture
             ));
+            continue;
+        }
+        //
+        if (objCfg.type == ObjectSpawnType::Interactable) {
+            auto obj = std::make_unique<Interactable>(
+                objCfg.position.x, 
+                objCfg.position.y, 
+                texture,
+                objCfg.interaction
+            );
+
+            obj->isSolid = objCfg.isSolid;
+
+            scene.AddObject(std::move(obj));
             continue;
         }
 

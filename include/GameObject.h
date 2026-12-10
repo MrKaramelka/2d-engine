@@ -13,7 +13,7 @@ public:
     virtual void Update(float dt);
     virtual void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
     //взаимодействие с объектами
-    virtual bool TryInteract(const GameObject&) {return false;}
+    virtual bool TryInteract(const GameObject&, SDL_Scancode) {return false;}
 
     SDL_Rect GetCollider() const; //колизии
 

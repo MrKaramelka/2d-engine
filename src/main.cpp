@@ -14,9 +14,13 @@
 #include "TextLabel.h"
 #include "Button.h"
 #include "GameStateManager.h"
+#include "Pickup.h"
+#include "Inventory.h"
+#include "Interactable.h"
 #include <Camera2D.h>
 #include <iostream>
 #include <cmath>
+#include <algorithm>
 
 int main(int argc, char* argv[]) {
 
@@ -43,10 +47,12 @@ int main(int argc, char* argv[]) {
     //создаем менеджер текстур
     TextureManager texManager(&renderer);
 
-    texManager.Load("player_anim", "assets/player_mini_anim.png");
-    texManager.Load("box", "assets/box (3).png");
+    texManager.Load("player_anim", "assets/texture/player_mini_anim.png");
+    texManager.Load("box", "assets/texture/box (3).png");
 
-    texManager.Load("tileset", "assets/tile_grass2.png");
+    texManager.Load("tileset", "assets/texture/tile_grass2.png");
+
+    texManager.Load("medkit", "assets/texture/medkit.png");
 
     //==========================Текст=================================
     TextLabel fpsLabel(renderer, "assets/fonts/DejaVuSansMono.ttf", 20);
@@ -56,6 +62,8 @@ int main(int argc, char* argv[]) {
     int fpsFrames = 0;
 
     TextLabel levelLabel(renderer, "assets/fonts/DejaVuSansMono.ttf", 20);
+
+    TextLabel inventoryLabel(renderer, "assets/fonts/DejaVuSansMono.ttf", 20);
     //==============================================================
     Button nextLevelButton(renderer, SDL_Rect{SCREEN_WIDTH - 168, 12, 156, 42}, "Next level");
 
@@ -80,31 +88,89 @@ int main(int argc, char* argv[]) {
     Camera2D camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     camera.SetMode(CameraMode::SmothFollow);
 
+    //==================================================================
+
     Tilemap tilemap(128, texManager.Get("tileset"), 14, 14); // размер тайла который будет отображаться на картинке
-    
+
+    //=================================================================
+    Inventory inventory;
+    //конфиги
+    InteractionConfig doorConfig;
+
+    doorConfig.key = SDL_SCANCODE_E;
+    doorConfig.range = 16;
+    doorConfig.width = 128;
+    doorConfig.height = 128;
+
+    doorConfig.onInteract = [&](Interactable& obj, const GameObject&) {
+        if (!inventory.TryConsume("key")) {
+            std::cout << "Door is locked\n";
+            return false;
+        }
+
+        obj.isSolid = false;
+        obj.visible = false;
+        obj.interactionEnabled = false;
+
+        audio.PlaySound("door_open");
+        return true;
+    };
+
+    InteractionConfig terminalConfig;
+
+    terminalConfig.key = SDL_SCANCODE_F;
+    terminalConfig.range = 64;
+    terminalConfig.width = 44;
+    terminalConfig.height = 36;
+
+    terminalConfig.onInteract = [](Interactable& obj, const GameObject&) {
+        std::cout << "Terminal activated\n";
+        return true;
+    };
+
+    //===============================================================================
+
     LevelManager levelManager(scene, tilemap, camera, texManager);
+
     levelManager.AddLevel({"levels/level1.csv", Vec2{150.0f, 150.0f}, 1, 10,
         {
             {"box", Vec2{500.0f, 300.0f}, true},
-            {"box", Vec2{1500.0f, 400.0f}, true}
-        }
-    });
-    levelManager.AddLevel({"levels/level2.csv", Vec2{200.0f, 300.0f}, 1, 10,
-        {
-            {"box", Vec2{350.0f, 250.0f}, true, ObjectSpawnType::Door}
+            {"box", Vec2{1500.0f, 400.0f}, true},
+            {"medkit", Vec2{172.0f, 682.0f}, false, ObjectSpawnType::Pickup, "medkit"}
         }
     });
 
-    // указатель на игрока
+    levelManager.AddLevel({"levels/level2.csv", Vec2{200.0f, 300.0f}, 1, 10,
+        {
+            {"box", Vec2{350.0f, 250.0f}, true, 
+                ObjectSpawnType::Interactable, "", doorConfig},
+            {"", Vec2{212.0f, 450.0f}, false, 
+                ObjectSpawnType::Pickup, "key"},
+            {"", Vec2{520.0f, 310.0f}, false, 
+                ObjectSpawnType::Pickup, "coin"},
+            {"box", Vec2{540.0f, 160.0f}, false, 
+                ObjectSpawnType::Interactable, "", terminalConfig}
+        }
+    });
+
+    // =====================указатель на игрока======================================
     GameObject* player = nullptr;
+    // параметры игрока
+    constexpr int maxHealth = 100;
+    constexpr int medkitHeal = 30;
+    constexpr int spikeDamaga = 25;
+    int playerHealth = maxHealth;
 
     constexpr float footstepSpacing = 96.0f;
     float distanceSinceFootstep = 0.0f;
 
     bool wasMovementBlocked = false;
 
+    //========================================================================
+
     // Лямбда для создания игрока и привязки камеры после загрузки уровня
     auto spawnPlayer = [&]() {
+        inventory.Clear();
         Vec2 spawn = levelManager.GetCurrentSpawnPoint();
         auto p = std::make_unique<AnimatedGameObject>(spawn.x, spawn.y, texManager.Get("player_anim"), 58, 70, 4, 0.1f);
         player = scene.AddObject(std::move(p));
@@ -139,8 +205,6 @@ int main(int argc, char* argv[]) {
     bool nWasPressed = false;
     // R
     bool rWasPressed = false;
-    //E
-    bool eWasPressed = false;
 
     // Главный цикл
     while (window.IsRunning()) {
@@ -153,14 +217,20 @@ int main(int argc, char* argv[]) {
         bool quitClicked = false;
         bool pauseRequested = false;
 
+        std::vector<SDL_Scancode> interactionKeys; // массив вызовов кнопок
+
         if(!window.ProcessEvents([&](const SDL_Event& event) {
             if (event.type == SDL_KEYDOWN && 
                 event.key.repeat == 0 &&
                 event.key.keysym.scancode == SDL_SCANCODE_P) {
                     pauseRequested = true;
             }
-
+            
             if (stateAtStart == GameState::Playing) {
+                if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
+                    interactionKeys.push_back(event.key.keysym.scancode);
+                }
+
                 if (nextLevelButton.HandleEvent(event)) {
                     nextLevelClicked = true;
                 }
@@ -191,6 +261,7 @@ int main(int argc, char* argv[]) {
             bool loaded = stateAtStart == GameState::Menu ? levelManager.LoadLevel(0) : levelManager.ReloadCurrentLevel();
             
             if (loaded) {
+                playerHealth = maxHealth;
                 spawnPlayer();
                 gameStates.SetState(GameState::Playing);
             }
@@ -219,28 +290,25 @@ int main(int argc, char* argv[]) {
         // =============================функционал кнопок===========================
         // Переключение уровней (срабатывает 1 раз при нажатии)
         bool nPressed = Input::IsKeyHeld(SDL_SCANCODE_N);
-        bool ePressed = Input::IsKeyHeld(SDL_SCANCODE_E);
         bool rPressed = Input::IsKeyHeld(SDL_SCANCODE_R);
 
         bool nextLevelRequested = (nPressed && !nWasPressed) || nextLevelClicked;
-        bool interactRequested = ePressed && !eWasPressed;
         bool restartRequested = rPressed & !rWasPressed;
 
         nWasPressed = nPressed;
-        eWasPressed = ePressed;
         rWasPressed = rPressed;
 
         if (stateAtStart == GameState::Playing && gameStates.GetState() == GameState::Playing) {
             if (nextLevelRequested) {
                 goToNextLevel();
             }
-            //дверь
-            if (interactRequested && scene.TryInteract(*player)) {
-                std::cout << "Door opened\n";
-                audio.PlaySound("door_open");
+            //взаимодействие с обектами
+            for (SDL_Scancode key : interactionKeys) {
+                scene.TryInteract(*player, key);
             }
             //рестарт
             if (restartRequested && levelManager.ReloadCurrentLevel()) {
+                playerHealth = maxHealth;
                 spawnPlayer();
             }
 
@@ -277,6 +345,24 @@ int main(int argc, char* argv[]) {
             //объект сам изменяет скорость
             // ==========обновление сцены=================
             scene.Update(dt);
+
+            //=========================хилка===============
+
+            scene.TryCollectPickup(*player, [&](const Pickup& pickup) {
+                if (pickup.GetId() == "key" || pickup.GetId() == "coin") {
+                    inventory.Add(pickup.GetId());
+                    return true;
+                }
+                if (pickup.GetId() != "medkit" || playerHealth >= maxHealth) {
+                    return false;
+                }
+
+                playerHealth = std::min(maxHealth, playerHealth + medkitHeal);
+                std::cout << "Medkit picked up. HP: " << playerHealth << "\n";
+                return true;
+            });
+
+
             //===========Аудио-коллизий===================
             if (player->movementBlocked && !wasMovementBlocked) {
                 audio.PlaySound("collision");
@@ -306,16 +392,18 @@ int main(int argc, char* argv[]) {
                 goToNextLevel();
             }
             else if (action == TileAction::Spikes) {
-                std::cout << "Spikes: row=" << currentCell.row << ", col=" << currentCell.col << '\n';
+                playerHealth = std::max(0, playerHealth - spikeDamaga);
+                std::cout << "Spike! HP: " << playerHealth << "\n";
+
+                if (playerHealth == 0) {
+                    gameStates.SetState(GameState::GameOver);
+                }
             }
+
+            // обновение позиции камеры
+            camera.Update(dt);
         }
         
-        // обновение позиции камеры
-        camera.Update(dt);
-
-        if (Input::IsKeyHeld(SDL_SCANCODE_F9)) {
-            gameStates.SetState(GameState::GameOver);
-        }
 
         // 3. Отрисовка графики 
 
@@ -330,6 +418,8 @@ int main(int argc, char* argv[]) {
         //очитска кадра
         renderer.Clear();
 
+        //===============================отрисовка текстов на поле=====================================
+
         if (drawState != GameState::Menu) {
             tilemap.Draw(&renderer, &camera);
             scene.Draw(&renderer, &camera);
@@ -338,6 +428,19 @@ int main(int argc, char* argv[]) {
         if (drawState == GameState::Playing) {
             fpsLabel.Draw(12, 12);
             levelLabel.Draw(12, 40);
+            constexpr int healthBarWidth = 160;
+            const int filledWidth = healthBarWidth * playerHealth / maxHealth;
+
+            renderer.DrawRect(12, 70, healthBarWidth, 14, 52, 48, 57);
+            renderer.DrawRect(12, 70, filledWidth, 14, 220, 65, 75);
+
+            inventoryLabel.SetText(
+                "Keys: " + std::to_string(inventory.Count("key")) + 
+                " Coins: " + std::to_string(inventory.Count("coin"))
+            );
+
+            inventoryLabel.Draw(12, 92);
+
             nextLevelButton.Draw(renderer);
         }
         else {

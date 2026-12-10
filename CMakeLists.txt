@@ -85,7 +85,6 @@ add_executable(engine
     src/Camera2D.cpp
     src/Tilemap.cpp
     src/LevelManager.cpp
-    src/Door.cpp
     src/AudioManager.cpp
     src/TextLabel.cpp
 )
