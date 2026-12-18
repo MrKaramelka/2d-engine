@@ -20,8 +20,18 @@ public:
     bool TryInteract(const GameObject& actor, SDL_Scancode key);
 
     bool CheckCollision(const GameObject* target) const;
-
+    // Подбор предметов
     bool TryCollectPickup(const GameObject& collector, const std::function<bool(const Pickup&)>& tryApply);
+
+    //удаление обекта
+    void RemoveObject(const GameObject* object);
+
+    bool CheckCollision(const SDL_Rect& area, const GameObject* ignored) const;
+
+    bool HasClearLine(
+        const Vec2& from, const Vec2& to,
+        const GameObject* ignoredA, const GameObject* ignoredB
+    ) const;
 
     //очистка сцены
     void Clear();

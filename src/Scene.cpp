@@ -1,5 +1,6 @@
 #include "Scene.h"
 #include "Physics.h"
+#include <algorithm>
 
 GameObject* Scene::AddObject(std::unique_ptr<GameObject> obj) {
     // std::move передает владение объектом внутрь массива (вектора) сцены
@@ -9,20 +10,45 @@ GameObject* Scene::AddObject(std::unique_ptr<GameObject> obj) {
 }
 
 bool Scene::CheckCollision(const GameObject* target) const {
-    if (!target) return false;
-    SDL_Rect targetRect = target->GetCollider();
+    return target && CheckCollision(target->GetCollider(), target);
+}
 
+bool Scene::CheckCollision(const SDL_Rect& area, const GameObject* ignored) const {
     for (const auto& obj : objects) {
-        // Не проверяем объект сам с собой и пропускаем нетвердые объекты
-        if (!obj || obj.get() == target || !obj->isSolid) {
+        if (!obj || obj.get() == ignored || !obj->isSolid) {
             continue;
         }
 
-        if (Physics::CheckAABB(targetRect, obj->GetCollider())) {
+        if (Physics::CheckAABB(area, obj->GetCollider())) {
             return true;
         }
     }
+
     return false;
+}
+
+bool Scene::HasClearLine(
+    const Vec2& from, const Vec2& to,
+    const GameObject* ignoredA, const GameObject* ignoredB
+) const {
+    for (const auto& obj : objects) {
+        if (!obj || !obj->isSolid ||
+            obj.get() == ignoredA || obj.get() == ignoredB) {
+            continue;
+        }
+
+        SDL_Rect area = obj->GetCollider();
+        int x1 = static_cast<int>(from.x);
+        int y1 = static_cast<int>(from.y);
+        int x2 = static_cast<int>(to.x);
+        int y2 = static_cast<int>(to.y);
+
+        if (SDL_IntersectRectAndLine(&area, &x1, &y1, &x2, &y2)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void Scene::Update(float dt) {
@@ -95,4 +121,14 @@ bool Scene::TryCollectPickup(
     }
 
     return false;
+}
+
+void Scene::RemoveObject(const GameObject* object) {
+    auto it = std::find_if(objects.begin(), objects.end(), [object](const auto& obj) {
+            return obj.get() == object;
+        }
+    );
+    if (it != objects.end()) {
+        objects.erase(it);
+    }
 }

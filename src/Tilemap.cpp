@@ -4,6 +4,9 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <cctype>
+#include <stdexcept>
+#include <utility>
 
 Tilemap::Tilemap(int worldTileSize, SDL_Texture* tileset, int sourceTileWidth = 64, int sourceTileHeight = 64) : worldTileSize(worldTileSize), tileset(tileset), srcTileW(sourceTileWidth), srcTileH(sourceTileHeight) {
     if (tileset && srcTileW > 0) {
@@ -21,46 +24,124 @@ Tilemap::Tilemap(int worldTileSize, SDL_Texture* tileset, int sourceTileWidth = 
 
 void Tilemap::LoadMap(const std::vector<std::vector<int>>& mapData) {
     map = mapData;
+
     rows = static_cast<int>(map.size());
     cols = rows > 0 ? static_cast<int>(map[0].size()) : 0;
+
+    // Удаляем слои предыдущей карты
+    layers.clear();
 }
 
-bool Tilemap::LoadFromFile(const std::string& filepath) {
-    std::fstream file(filepath);
+// универсальный метод чтения csv
+bool Tilemap::ReadCSV(const std::string& filepath, std::vector<std::vector<int>>& result) {
+    std::ifstream file(filepath);
+
     if (!file.is_open()) {
-        std::cerr << "Tile Error: Could bot open file: " << filepath << "\n";
+        std::cerr << "Could not open map: " << filepath << "\n";
         return false;
     }
 
     std::vector<std::vector<int>> newMap;
     std::string line;
 
-    while(getline(file, line)) {
+    while (std::getline(file, line)) {
         if (line.empty()) continue;
 
         std::vector<int> row;
         std::stringstream ss(line);
         std::string value;
 
-        while(getline(ss, value, ',')) {
-            
-            value.erase(std::remove_if(value.begin(), value.end(), ::isspace), value.end());
-            if (!value.empty()) {
-                row.push_back(std::stoi(value));
+        while (std::getline(ss, value, ',')) {
+            value.erase(
+                std::remove_if(
+                    value.begin(),
+                    value.end(),
+                    [](unsigned char ch) {
+                        return std::isspace(ch);
+                    }
+                ),
+                value.end()
+            );
+
+            if (value.empty()) {
+                std::cerr << "Empty tile in: " << filepath << "\n";
+                return false;
+            }
+
+            try {
+                std::size_t parsed = 0;
+                int tileID = std::stoi(value, &parsed);
+
+                if (parsed != value.size()) {
+                    std::cerr << "Invalid tile: " << value << "\n";
+                    return false;
+                }
+
+                row.push_back(tileID);
+            }
+            catch (const std::exception&) {
+                std::cerr << "Invalid tile: " << value << "\n";
+                return false;
             }
         }
 
+        // Проверяем одинаковую длину строк
+        if (!newMap.empty() &&
+            row.size() != newMap[0].size()) {
+            std::cerr << "Invalid map width: " << filepath << "\n";
+            return false;
+        }
+
         if (!row.empty()) {
-            newMap.push_back(row);
+            newMap.push_back(std::move(row));
         }
     }
 
-    if(newMap.empty()) {
-        std::cerr << "Tile Error: File was empty or corrupt: " << filepath << "\n";
+    if (newMap.empty()) {
+        std::cerr << "Map is empty: " << filepath << "\n";
         return false;
     }
 
+    result = std::move(newMap);
+
+    return true;
+}
+
+bool Tilemap::LoadFromFile(const std::string& filepath, const std::vector<TileLayerConfig>& layerConfigs) {
+    std::vector<std::vector<int>> newMap;
+
+    // Загружаем основную карту
+    if (!ReadCSV(filepath, newMap)) {
+        return false;
+    }
+
+    std::vector<TileLayer> newLayers;
+
+    // Загружаем дополнительные слои
+    for (const auto& config : layerConfigs) {
+        TileLayer layer;
+        layer.type = config.type;
+
+        if (!ReadCSV(config.mapPath, layer.tiles)) {
+            return false;
+        }
+
+        // Все слои должны иметь размер основной карты
+        if (layer.tiles.size() != newMap.size() ||
+            layer.tiles[0].size() != newMap[0].size()) {
+
+            std::cerr << "Layer size mismatch: " << config.mapPath << "\n";
+
+            return false;
+        }
+
+        newLayers.push_back(std::move(layer));
+    }
+
+    // Применяем карту только после успешной загрузки
     LoadMap(newMap);
+    layers = std::move(newLayers);
+
     return true;
 }
 
@@ -69,7 +150,7 @@ void Tilemap::PopulateColliders(Scene& scene, int solidTileID) {
         for (int c = 0; c < cols; ++c) {
 
             // примим что ID = 1 те [r][c] == 1 то это стена
-            if (map[r][c] == 1) {
+            if (map[r][c] == solidTileID) {
 
                 float PosX = static_cast<float>(c * worldTileSize);
                 float PosY = static_cast<float>(r * worldTileSize);
@@ -91,7 +172,8 @@ void Tilemap::ApplyBoundsToCamera(Camera2D& camera) const {
     camera.SetBounds(0.0f, 0.0f, mapPixelWidth, mapPixelHeight);
 }
 
-void Tilemap::Draw(Renderer* renderer, const Camera2D* camera) {
+
+void Tilemap::DrawGrid(const std::vector<std::vector<int>>& grid, Renderer* renderer, const Camera2D* camera) {
     if (!renderer || cols == 0 || rows == 0) return;
 
     int startCols = 0;
@@ -117,7 +199,7 @@ void Tilemap::Draw(Renderer* renderer, const Camera2D* camera) {
     for (int r = startRows; r < endRows; ++r) {
         for (int c = startCols; c < endCols; ++c) {
 
-            int tileID = map[r][c];
+            int tileID = grid[r][c];
             if (tileID < 0) continue; // -1 прозрачный
 
             int destX = c * worldTileSize;
@@ -130,6 +212,29 @@ void Tilemap::Draw(Renderer* renderer, const Camera2D* camera) {
             int srcY = tileRow * srcTileH;
 
             renderer->DrawTexture(tileset, srcX, srcY, srcTileW, srcTileH, destX, destY, worldTileSize, worldTileSize, camera);
+        }
+    }
+}
+
+void Tilemap::Draw(Renderer* renderer, const Camera2D* camera) {
+    // Основная карта
+    DrawGrid(map, renderer, camera);
+
+    // Дополнительные нижние слои
+    for (const auto& layer : layers) {
+        if (layer.type == TileLayerType::Background) {
+            DrawGrid(layer.tiles, renderer, camera);
+        }
+    }
+}
+
+void Tilemap::DrawForeground(
+    Renderer* renderer,
+    const Camera2D* camera
+) {
+    for (const auto& layer : layers) {
+        if (layer.type == TileLayerType::Foreground) {
+            DrawGrid(layer.tiles, renderer, camera);
         }
     }
 }

@@ -18,7 +18,7 @@ bool LevelManager::LoadLevel(int index) {
     const LevelConfig& cfg = levels[index];
 
     // 1 загружаем сетку тайлов
-    if (!tilemap.LoadFromFile(cfg.mapPath)) {
+    if (!tilemap.LoadFromFile(cfg.mapPath, cfg.layers)) {
         std::cerr << "LevelManager Error: Failed to load map " << cfg.mapPath << "\n";
         return false;
     }
@@ -90,7 +90,7 @@ Vec2 LevelManager::GetCurrentSpawnPoint() const {
 }
 
 int LevelManager::GetCurrentExitTileID() const {
-    if (currentLevelIndex >= 0 && static_cast<int>(levels.size())) {
+    if (currentLevelIndex >= 0 && currentLevelIndex < static_cast<int>(levels.size())) {
         return levels[currentLevelIndex].exitTileID;
     }
     return -1;

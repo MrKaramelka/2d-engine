@@ -17,6 +17,10 @@
 #include "Pickup.h"
 #include "Inventory.h"
 #include "Interactable.h"
+#include "Health.h"
+#include "AIController.h"
+#include "Combat.h"
+#include "TriggerZone.h"
 #include <Camera2D.h>
 #include <iostream>
 #include <cmath>
@@ -53,6 +57,13 @@ int main(int argc, char* argv[]) {
     texManager.Load("tileset", "assets/texture/tile_grass2.png");
 
     texManager.Load("medkit", "assets/texture/medkit.png");
+    const bool hasClosedDoorTexture = texManager.Load("door_closed", "assets/texture/door_closed.png");
+    texManager.Load("door_open", "assets/texture/door_open.png");
+    texManager.Load("coin", "assets/texture/coin.png");
+    texManager.Load("key", "assets/texture/key.png");
+    texManager.Load("trap_active", "assets/texture/trap_active.png");
+    texManager.Load("trap_inactive", "assets/texture/trap_inactive.png");
+    texManager.Load("zombie_anim", "assets/texture/zombie_walk.png");
 
     //==========================Текст=================================
     TextLabel fpsLabel(renderer, "assets/fonts/DejaVuSansMono.ttf", 20);
@@ -109,12 +120,16 @@ int main(int argc, char* argv[]) {
         }
 
         obj.isSolid = false;
-        obj.visible = false;
+        obj.texture = texManager.Get("door_open");
+        obj.visible = obj.texture != nullptr;
         obj.interactionEnabled = false;
 
         audio.PlaySound("door_open");
         return true;
     };
+
+    TriggerZone trapZone({640, 288, 96, 72});
+    constexpr int trapDamage = 15;
 
     InteractionConfig terminalConfig;
 
@@ -123,8 +138,11 @@ int main(int argc, char* argv[]) {
     terminalConfig.width = 44;
     terminalConfig.height = 36;
 
-    terminalConfig.onInteract = [](Interactable& obj, const GameObject&) {
-        std::cout << "Terminal activated\n";
+    terminalConfig.onInteract = [&trapZone](Interactable&, const GameObject&) {
+        trapZone.SetEnabled(!trapZone.IsEnabled());
+
+        std::cout << (trapZone.IsEnabled() ? "Trap enabled\n" : "Trap disabled");
+        
         return true;
     };
 
@@ -137,16 +155,17 @@ int main(int argc, char* argv[]) {
             {"box", Vec2{500.0f, 300.0f}, true},
             {"box", Vec2{1500.0f, 400.0f}, true},
             {"medkit", Vec2{172.0f, 682.0f}, false, ObjectSpawnType::Pickup, "medkit"}
-        }
+        },
+        {{"levels/level1_foreground.csv", TileLayerType::Foreground}}
     });
 
     levelManager.AddLevel({"levels/level2.csv", Vec2{200.0f, 300.0f}, 1, 10,
         {
-            {"box", Vec2{350.0f, 250.0f}, true, 
+            {hasClosedDoorTexture ? "door_closed" : "box", Vec2{350.0f, 250.0f}, true, 
                 ObjectSpawnType::Interactable, "", doorConfig},
-            {"", Vec2{212.0f, 450.0f}, false, 
+            {"key", Vec2{212.0f, 450.0f}, false, 
                 ObjectSpawnType::Pickup, "key"},
-            {"", Vec2{520.0f, 310.0f}, false, 
+            {"coin", Vec2{520.0f, 310.0f}, false, 
                 ObjectSpawnType::Pickup, "coin"},
             {"box", Vec2{540.0f, 160.0f}, false, 
                 ObjectSpawnType::Interactable, "", terminalConfig}
@@ -159,22 +178,83 @@ int main(int argc, char* argv[]) {
     constexpr int maxHealth = 100;
     constexpr int medkitHeal = 30;
     constexpr int spikeDamaga = 25;
-    int playerHealth = maxHealth;
+    Health playerHealth(maxHealth);
 
     constexpr float footstepSpacing = 96.0f;
     float distanceSinceFootstep = 0.0f;
 
     bool wasMovementBlocked = false;
 
+    Combat playerCombat({10, 110.0f, 1.0f});
+
+    //=========================указатель на NPC=============================
+
+    GameObject* aiObject = nullptr;
+
+    AIConfig aiConfig;
+
+    aiConfig.patrolPoints = {
+        {420.0f, 520.0f},
+        {900.0f, 520.0f}
+    };
+
+    aiConfig.patrolSpeed = 90.0f;
+    aiConfig.chaseSpeed = 140.0f;
+    aiConfig.detectionRange = 240.0f;
+    aiConfig.stopDistance = 90.0f;
+
+    AIController aiController(aiConfig);
+
+    Health aiHealth(60);
+
+    Combat aiCombat({10, 110.0f, 1.0f});
+
     //========================================================================
 
     // Лямбда для создания игрока и привязки камеры после загрузки уровня
     auto spawnPlayer = [&]() {
+        //============ловушка=========
+        trapZone.SetEnabled(true);
+        trapZone.ResetContact();
+        //==========наш бот
+        aiObject = nullptr;
+        aiController.Reset();
+        aiHealth.Reset();
+        aiCombat.Reset();
+        //=============
+        playerCombat.Reset();
         inventory.Clear();
         Vec2 spawn = levelManager.GetCurrentSpawnPoint();
         auto p = std::make_unique<AnimatedGameObject>(spawn.x, spawn.y, texManager.Get("player_anim"), 58, 70, 4, 0.1f);
         player = scene.AddObject(std::move(p));
         camera.SetTarget(&player->position, player->width, player->height);
+        //=================бот============================
+        if (levelManager.GetCurrentLevelIndex() == 0) {
+            std::unique_ptr<GameObject> ai;
+            SDL_Texture* zombie = texManager.Get("zombie_anim");
+
+            int sheetWidth = 0;
+            int sheetHeight = 0;
+
+            if (zombie &&
+                SDL_QueryTexture(zombie, nullptr, nullptr, &sheetWidth, &sheetHeight) == 0 &&
+                sheetWidth >= 4 && sheetHeight >= 4 &&
+                sheetWidth % 4 == 0 && sheetHeight % 4 == 0) {
+                ai = std::make_unique<AnimatedGameObject>(
+                    392.0f, 492.0f, zombie,
+                    sheetWidth / 4, sheetHeight / 4, 4, 0.14f
+                );
+            } else {
+                ai = std::make_unique<GameObject>(392.0f, 492.0f, texManager.Get("box"));
+            }
+
+            ai->width = 56;
+            ai->height = 56;
+            ai->isSolid = true;
+
+            aiObject = scene.AddObject(std::move(ai));
+        }
+        //==================================================
         distanceSinceFootstep = 0.0f;
         wasMovementBlocked = false;
 
@@ -261,7 +341,7 @@ int main(int argc, char* argv[]) {
             bool loaded = stateAtStart == GameState::Menu ? levelManager.LoadLevel(0) : levelManager.ReloadCurrentLevel();
             
             if (loaded) {
-                playerHealth = maxHealth;
+                playerHealth.Reset(); // сбрасываем хп
                 spawnPlayer();
                 gameStates.SetState(GameState::Playing);
             }
@@ -308,7 +388,7 @@ int main(int argc, char* argv[]) {
             }
             //рестарт
             if (restartRequested && levelManager.ReloadCurrentLevel()) {
-                playerHealth = maxHealth;
+                playerHealth.Reset(); // обновляем хп
                 spawnPlayer();
             }
 
@@ -342,23 +422,28 @@ int main(int argc, char* argv[]) {
             TileCell previousCell = getPlayerCell();
             Vec2 previousPosition = player->position;
 
-            //объект сам изменяет скорость
+            //===============указываем направление движения=====================
+            if (aiObject) {
+                aiController.Update(
+                    *aiObject, player, scene,
+                    tilemap.GetWorldWidth(), tilemap.GetWorldHeight(), dt
+                );
+            }
             // ==========обновление сцены=================
             scene.Update(dt);
 
-            //=========================хилка===============
+            //=========================поднимаем обект===============
 
             scene.TryCollectPickup(*player, [&](const Pickup& pickup) {
                 if (pickup.GetId() == "key" || pickup.GetId() == "coin") {
                     inventory.Add(pickup.GetId());
                     return true;
                 }
-                if (pickup.GetId() != "medkit" || playerHealth >= maxHealth) {
+                if (pickup.GetId() != "medkit" || !playerHealth.Heal(medkitHeal)) {
                     return false;
                 }
 
-                playerHealth = std::min(maxHealth, playerHealth + medkitHeal);
-                std::cout << "Medkit picked up. HP: " << playerHealth << "\n";
+                std::cout << "Medkit picked up. HP: " << playerHealth.GetCurrent() << "\n";
                 return true;
             });
 
@@ -378,7 +463,7 @@ int main(int argc, char* argv[]) {
                 audio.PlaySound("footstep");
                 distanceSinceFootstep = std::fmod(distanceSinceFootstep, footstepSpacing);
             }
-            //=====================================================
+            //======================проверка тайлов (телепорта шипов)=================
 
             TileCell currentCell = getPlayerCell();
 
@@ -388,14 +473,67 @@ int main(int argc, char* argv[]) {
                 levelManager.GetCurrentExitTileID()
             );
 
-            if (action == TileAction::NextLevel) {
+            //==========атака=============================
+            playerCombat.Update(dt);
+            aiCombat.Update(dt);
+
+            if (aiObject) {
+                //Атака игрока
+                bool attackRequested = std::find(
+                    interactionKeys.begin(),
+                    interactionKeys.end(),
+                    SDL_SCANCODE_SPACE
+                ) != interactionKeys.end();
+
+                const Vec2 playerCenter{
+                    player->position.x + player->width / 2.0f,
+                    player->position.y + player->height / 2.0f
+                };
+
+                const Vec2 enemyCenter{
+                    aiObject->position.x + aiObject->width / 2.0f,
+                    aiObject->position.y + aiObject->height / 2.0f
+                };
+
+                const bool clearAttackLine = scene.HasClearLine(
+                    playerCenter, enemyCenter, player, aiObject
+                );
+
+                if (attackRequested && !playerHealth.IsDead() && clearAttackLine) {
+                    if (playerCombat.TryAttack(*player, *aiObject, aiHealth)) {
+                        std::cout << "Enemy HP: " << aiHealth.GetCurrent() << '\n';
+                    }
+                }
+
+                //Уничтожение противника
+                if (aiHealth.IsDead()) {
+                    scene.RemoveObject(aiObject);
+                    aiObject = nullptr;
+                }
+                //Атака противника
+                else if (aiController.GetState() == AIState::Chase && clearAttackLine) {
+                    aiCombat.TryAttack(*aiObject, *player, playerHealth);
+                }
+            }
+
+            if (levelManager.GetCurrentLevelIndex() == 1 &&
+                !playerHealth.IsDead() &&
+                trapZone.CheckEnter(player->GetCollider())) {
+                playerHealth.TakeDamage(trapDamage);
+                std::cout << "Trap! HP: " << playerHealth.GetCurrent() << '\n';
+            }
+
+            if (playerHealth.IsDead()) {
+                gameStates.SetState(GameState::GameOver);
+            }
+            else if (action == TileAction::NextLevel) {
                 goToNextLevel();
             }
             else if (action == TileAction::Spikes) {
-                playerHealth = std::max(0, playerHealth - spikeDamaga);
-                std::cout << "Spike! HP: " << playerHealth << "\n";
+                playerHealth.TakeDamage(spikeDamaga);
+                std::cout << "Spike! HP: " << playerHealth.GetCurrent() << "\n";
 
-                if (playerHealth == 0) {
+                if (playerHealth.IsDead()) {
                     gameStates.SetState(GameState::GameOver);
                 }
             }
@@ -422,14 +560,47 @@ int main(int argc, char* argv[]) {
 
         if (drawState != GameState::Menu) {
             tilemap.Draw(&renderer, &camera);
+            if (levelManager.GetCurrentLevelIndex() == 1) {
+                const SDL_Rect& area = trapZone.GetArea();
+                const bool trapEnabled = trapZone.IsEnabled();
+                SDL_Texture* trapTexture = texManager.Get(
+                    trapEnabled ? "trap_active" : "trap_inactive"
+                );
+
+                if (trapTexture) {
+                    renderer.DrawTexture(trapTexture, area.x, area.y, area.w, area.h, &camera);
+                } else {
+                    const int x = area.x - static_cast<int>(camera.position.x);
+                    const int y = area.y - static_cast<int>(camera.position.y);
+                    const SDL_Color color = trapEnabled
+                        ? SDL_Color{180, 54, 60, 255}
+                        : SDL_Color{48, 116, 88, 255};
+
+                    renderer.DrawRect(x, y, area.w, area.h, color.r, color.g, color.b);
+                }
+            }
             scene.Draw(&renderer, &camera);
+
+            tilemap.DrawForeground(&renderer, &camera);
         }
 
         if (drawState == GameState::Playing) {
             fpsLabel.Draw(12, 12);
             levelLabel.Draw(12, 40);
+            //===================================
+            if (aiObject) {
+                int x = static_cast<int>(aiObject->position.x) - static_cast<int>(camera.position.x);
+
+                int y = static_cast<int>(aiObject->position.y) - static_cast<int>(camera.position.y) - 10;
+
+                int filledWidth = static_cast<int>(aiObject->width * aiHealth.GetRatio());
+
+                renderer.DrawRect(x, y, aiObject->width, 6, 52, 48, 57);
+                renderer.DrawRect(x, y, filledWidth, 6, 220, 65, 75);
+            }
+            //===================================
             constexpr int healthBarWidth = 160;
-            const int filledWidth = healthBarWidth * playerHealth / maxHealth;
+            const int filledWidth = static_cast<int>(healthBarWidth * playerHealth.GetRatio());
 
             renderer.DrawRect(12, 70, healthBarWidth, 14, 52, 48, 57);
             renderer.DrawRect(12, 70, filledWidth, 14, 220, 65, 75);

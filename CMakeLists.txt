@@ -87,6 +87,10 @@ add_executable(engine
     src/LevelManager.cpp
     src/AudioManager.cpp
     src/TextLabel.cpp
+    src/AIController.cpp
+    src/Pathfinder.cpp
+    src/Combat.cpp
+    src/TriggerZone.cpp
 )
 
 target_include_directories(engine PRIVATE include)
@@ -111,5 +115,8 @@ add_custom_command(TARGET engine POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/levels
         $<TARGET_FILE_DIR:engine>/levels
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:engine>/assets
     COMMAND_EXPAND_LISTS
 )

@@ -29,6 +29,7 @@ struct LevelConfig {
     int solidTileID = 1;
     int  exitTileID = 10; // ID тайла перехода
     std::vector<ObjectSpawn> objects; // список обектов для уровня
+    std::vector<TileLayerConfig> layers{}; // слои тайлов
 };
 
 

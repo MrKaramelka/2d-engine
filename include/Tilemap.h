@@ -11,6 +11,24 @@ struct TileCell {
     int id = -1;
 };
 
+//где отрисовываеться слой
+enum class TileLayerType {
+    Background,
+    Foreground
+};
+
+// Хранит путь к csv файлу и тип слоя
+struct TileLayerConfig {
+    std::string mapPath;
+    TileLayerType type = TileLayerType::Background;
+};
+
+// хранит уже загруженные тайлы слоя
+struct TileLayer {
+    std::vector<std::vector<int>> tiles;
+    TileLayerType type = TileLayerType::Background;
+};
+
 class Tilemap {
 private:
     int worldTileSize; // размер тайла в мире
@@ -24,6 +42,14 @@ private:
     int rows = 0;
     std::vector<std::vector<int>> map;
 
+    std::vector<TileLayer> layers;
+
+    // Чтение сетки тайлов из CSV
+    static bool ReadCSV(const std::string& filepath, std::vector<std::vector<int>>& result);
+
+    // Отрисовка отдельной сетки тайлов
+    void DrawGrid(const std::vector<std::vector<int>>& grid, Renderer* renderer, const Camera2D* camera);
+
 public:
     Tilemap(int worldTileSize, SDL_Texture* tileset, int sourceTileWidth, int sourceTileHeight);
 
@@ -31,7 +57,7 @@ public:
     void LoadMap(const std::vector<std::vector<int>>& mapData);
 
     //загрузка уровня из числовых сеток (CSV)
-    bool LoadFromFile(const std::string& filepath);
+    bool LoadFromFile(const std::string& filepath, const std::vector<TileLayerConfig>& layerConfigs = {});
 
     // генерирует твердые колайдеры для стн и кладет их в сцену
     void PopulateColliders(Scene& scene, int solidTileID = 1);
@@ -42,9 +68,15 @@ public:
     // отрисовка видимых тайлов с отсечением за пределами камеры
     void Draw(Renderer* renderer, const Camera2D* camera);
 
+    // Отрисовка слоев поверх игровых объектов
+    void DrawForeground(Renderer* renderer, const Camera2D* camera);
+
     // Возвращает ID тайла по мировым координатам (или -1, если за пределами карты)
     int GetTileAt(float worldX, float worldY) const;
 
     //возращает row, col, id  тайла
     TileCell GetCellAt(float worldX, float worldY) const;
+
+    int GetWorldWidth() const { return cols * worldTileSize; }
+    int GetWorldHeight() const { return rows * worldTileSize; }
 };
