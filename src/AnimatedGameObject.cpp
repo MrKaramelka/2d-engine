@@ -1,52 +1,155 @@
 #include "AnimatedGameObject.h"
 
 AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int frameWidth, int frameHeight, int numFrames, float frameDuration) :
-    GameObject(x, y, tex), frameWidth(frameWidth), frameHeight(frameHeight), numFrames(numFrames), frameDuration(frameDuration) {
+    GameObject(x, y, tex) {
     // Размеры самого объекта на экране приравниваем к размеру одного кадра
     width = frameWidth;
     height = frameHeight;
+
+    const char* directions[] = {
+        "down",
+        "up",
+        "left",
+        "right"
+    };
+
+    for (int row = 0; row < 4; ++row) {
+        AnimationClip walkClip;
+
+        walkClip.frameDuration = frameDuration;
+        walkClip.loop = true;
+
+        // Создаем кадры движения
+        for (int col = 0; col < numFrames; ++col) {
+            walkClip.frames.push_back({
+                col * frameWidth,
+                row * frameHeight,
+                frameWidth,
+                frameHeight
+            });
+        }
+
+        animator.AddAnimation(
+            std::string("walk_") + directions[row],
+            walkClip
+        );
+
+        // Создаем анимацию ожидания
+        AnimationClip idleClip;
+
+        idleClip.frames.push_back({
+            0,
+            row * frameHeight,
+            frameWidth,
+            frameHeight
+        });
+
+        animator.AddAnimation(
+            std::string("idle_") + directions[row],
+            idleClip
+        );
+    }
+
+    animator.Play("idle_down");
 }
 
 void AnimatedGameObject::Update(float dt) {
-    // Вызываем Update из базового класса, чтобы работало движение (position += velocity)
     GameObject::Update(dt);
 
-    //проверка персонаж двгаеться
-    if (velocity.x != 0.0f || velocity.y != 0.0f) {
+    // Пользовательская анимация
+    if (!automaticMovement) {
+        animator.Update(dt);
 
-        if (velocity.x > 0) {
-            currentRow = 3; // вправо
-        }
-        else if (velocity.x < 0) {
-            currentRow = 2; // влево
-        }
-        else if (velocity.y > 0) {
-            currentRow = 0; // вниз
-        }
-        else if (velocity.y < 0) {
-            currentRow = 1; // вверх
+        if (returnToMovement && animator.IsFinished()) {
+            UseMovementAnimations();
         }
 
-        // Считаем время для анимации анимируем
-        timer += dt;
-        if (timer >= frameDuration) {
-            timer -= frameDuration; // Сбрасываем таймер, сохраняя остаток для точности
-            currentFrame = (currentFrame + 1) % numFrames;
+        return;
+    }
+
+    bool moving =
+        velocity.x != 0.0f ||
+        velocity.y != 0.0f;
+
+    if (moving) {
+        if (velocity.x > 0.0f) {
+            direction = "right";
         }
+        else if (velocity.x < 0.0f) {
+            direction = "left";
+        }
+        else if (velocity.y > 0.0f) {
+            direction = "down";
+        }
+        else if (velocity.y < 0.0f) {
+            direction = "up";
+        }
+
+        animator.Play("walk_" + direction);
     }
     else {
-        //возращаем в стандартную позу
-        currentFrame = 0;
-        timer = 0.0f;
+        animator.Play("idle_" + direction);
     }
+
+    animator.Update(dt);
 }
 
-void AnimatedGameObject::Draw(Renderer* renderer, const Camera2D* camera) {
-    if (texture && renderer) {
-        // Вычисляем координату X на спрайтшите, где начинается текущий кадр
-        int srcX = currentFrame * frameWidth;
-        int srcY = currentRow * frameHeight; // кадры зависят от ряда
+void AnimatedGameObject::Draw(
+    Renderer* renderer,
+    const Camera2D* camera
+) {
+    if (!renderer) return;
 
-        renderer->DrawTexture(texture, srcX, srcY, frameWidth, frameHeight, static_cast<int>(position.x), static_cast<int>(position.y), width, height, camera);
+    SDL_Texture* animationTexture =
+        animator.GetCurrentTexture();
+
+    if (!animationTexture) {
+        animationTexture = texture;
     }
+
+    if (!animationTexture) return;
+
+    SDL_Rect frame = animator.GetCurrentFrame();
+
+    if (frame.w <= 0 || frame.h <= 0) {
+        GameObject::Draw(renderer, camera);
+        return;
+    }
+
+    renderer->DrawTexture(
+        animationTexture,
+        frame.x,
+        frame.y,
+        frame.w,
+        frame.h,
+        static_cast<int>(position.x),
+        static_cast<int>(position.y),
+        width,
+        height,
+        camera
+    );
+}
+
+Animator& AnimatedGameObject::GetAnimator() {
+    return animator;
+}
+
+//позволяет временно отключить автоматический выбор анимации движения
+bool AnimatedGameObject::PlayAnimation(
+    const std::string& name,
+    bool resumeMovement
+) {
+    if (!animator.Play(name, true)) {
+        return false;
+    }
+
+    automaticMovement = false;
+    returnToMovement = resumeMovement;
+
+    return true;
+}
+
+void AnimatedGameObject::UseMovementAnimations() {
+    automaticMovement = true;
+    returnToMovement = false;
 }

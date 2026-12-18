@@ -21,6 +21,7 @@
 #include "AIController.h"
 #include "Combat.h"
 #include "TriggerZone.h"
+#include "ParticleSystem.h"
 #include <Camera2D.h>
 #include <iostream>
 #include <cmath>
@@ -52,6 +53,7 @@ int main(int argc, char* argv[]) {
     TextureManager texManager(&renderer);
 
     texManager.Load("player_anim", "assets/texture/player_mini_anim.png");
+    texManager.Load("player_attack", "assets/texture/player_attack.png");
     texManager.Load("box", "assets/texture/box (3).png");
 
     texManager.Load("tileset", "assets/texture/tile_grass2.png");
@@ -95,6 +97,60 @@ int main(int argc, char* argv[]) {
     //===================================================================
     //создаем пустую сцену
     Scene scene;
+    //===============================частицы==================================
+    // пыль
+    ParticleSystem particles(1000);
+
+    ParticleEmitterConfig dustConfig;
+
+    dustConfig.color = {185, 164, 125, 210};
+    dustConfig.minSpeed = 15.0f;
+    dustConfig.maxSpeed = 45.0f;
+    dustConfig.minLifetime = 0.2f;
+    dustConfig.maxLifetime = 0.5f;
+    dustConfig.minSize = 3.0f;
+    dustConfig.maxSize = 7.0f;
+
+    ParticleEmitter dustEmitter(dustConfig);
+
+    //урон
+    ParticleEmitterConfig hitConfig;
+
+    hitConfig.color = {235, 65, 50, 255};
+    hitConfig.minSpeed = 50.0f;
+    hitConfig.maxSpeed = 150.0f;
+    hitConfig.minLifetime = 0.3f;
+    hitConfig.maxLifetime = 0.7f;
+    hitConfig.minSize = 4.0f;
+    hitConfig.maxSize = 8.0f;
+
+    hitConfig.acceleration = {0.0f, 80.0f};
+
+    ParticleEmitter hitEmitter(hitConfig);
+
+    auto emitHit = [&](const GameObject& obj) {
+        Vec2 center{
+            obj.position.x + obj.width / 2.0f,
+            obj.position.y + obj.height / 2.0f
+        };
+
+        hitEmitter.Emit(particles, center, 15);
+    };
+
+    //переход
+    ParticleEmitterConfig transitionConfig;
+
+    transitionConfig.color = {70, 180, 255, 255};
+    transitionConfig.minSpeed = 60.0f;
+    transitionConfig.maxSpeed = 180.0f;
+    transitionConfig.minLifetime = 0.5f;
+    transitionConfig.maxLifetime = 1.2f;
+    transitionConfig.minSize = 4.0f;
+    transitionConfig.maxSize = 10.0f;
+
+    ParticleEmitter transitionEmitter(transitionConfig);
+    //================================================================
+
     // камера
     Camera2D camera(SCREEN_WIDTH, SCREEN_HEIGHT);
     camera.SetMode(CameraMode::SmothFollow);
@@ -179,9 +235,14 @@ int main(int argc, char* argv[]) {
     constexpr int medkitHeal = 30;
     constexpr int spikeDamaga = 25;
     Health playerHealth(maxHealth);
-
+    // для звука шагов==============================
     constexpr float footstepSpacing = 96.0f;
     float distanceSinceFootstep = 0.0f;
+    //=================частицы====================
+    constexpr float dustSpacing = 24.0f;
+    float distanceSinceDust = 0.0f;
+    //=============================================
+
 
     bool wasMovementBlocked = false;
 
@@ -213,6 +274,9 @@ int main(int argc, char* argv[]) {
 
     // Лямбда для создания игрока и привязки камеры после загрузки уровня
     auto spawnPlayer = [&]() {
+        //========xfcnbws=============
+        particles.Clear();
+        distanceSinceDust = 0.0f;
         //============ловушка=========
         trapZone.SetEnabled(true);
         trapZone.ResetContact();
@@ -226,6 +290,61 @@ int main(int argc, char* argv[]) {
         inventory.Clear();
         Vec2 spawn = levelManager.GetCurrentSpawnPoint();
         auto p = std::make_unique<AnimatedGameObject>(spawn.x, spawn.y, texManager.Get("player_anim"), 58, 70, 4, 0.1f);
+        //===============вычисление как разрезать анимацию атаки ========================
+        SDL_Texture* attackTexture = texManager.Get("player_attack");
+
+        int attackWidth = 0;
+        int attackHeight = 0;
+
+        if (attackTexture &&
+            SDL_QueryTexture(
+                attackTexture,
+                nullptr,
+                nullptr,
+                &attackWidth,
+                &attackHeight
+            ) == 0 &&
+            attackWidth >= 4 &&
+            attackHeight >= 4) {
+
+            const char* directions[] = {
+                "down",
+                "up",
+                "left",
+                "right"
+            };
+
+            for (int row = 0; row < 4; ++row) {
+
+                AnimationClip attackClip;
+
+                attackClip.texture = attackTexture;
+                attackClip.frameDuration = 0.08f;
+                attackClip.loop = false;
+
+                for (int col = 0; col < 4; ++col) {
+
+                    int x = col * attackWidth / 4;
+                    int y = row * attackHeight / 4;
+
+                    int nextX = (col + 1) * attackWidth / 4;
+                    int nextY = (row + 1) * attackHeight / 4;
+
+                    attackClip.frames.push_back({
+                        x,
+                        y,
+                        nextX - x,
+                        nextY - y
+                    });
+                }
+
+                p->GetAnimator().AddAnimation(
+                    std::string("attack_") + directions[row],
+                    attackClip
+                );
+            }
+        }
+        //========================================================
         player = scene.AddObject(std::move(p));
         camera.SetTarget(&player->position, player->width, player->height);
         //=================бот============================
@@ -266,6 +385,14 @@ int main(int argc, char* argv[]) {
     auto goToNextLevel = [&]() {
         if (levelManager.LoadNextLevel()) {
             spawnPlayer();
+
+            Vec2 center{
+                player->position.x + player->width / 2.0f,
+                player->position.y + player->height / 2.0f
+            };
+
+            transitionEmitter.Emit(particles, center, 60);
+
             audio.PlaySound("level_transition");
         }
     };
@@ -431,6 +558,8 @@ int main(int argc, char* argv[]) {
             }
             // ==========обновление сцены=================
             scene.Update(dt);
+            //==============обновление частиц======================
+            particles.Update(dt);
 
             //=========================поднимаем обект===============
 
@@ -457,6 +586,24 @@ int main(int argc, char* argv[]) {
 
             float movedX = player->position.x - previousPosition.x;
             float movedY = player->position.y - previousPosition.y;
+            //======================================================
+            distanceSinceDust += std::hypot(movedX, movedY);
+
+            if (distanceSinceDust >= dustSpacing) {
+
+                Vec2 feetPosition{
+                    player->position.x + player->width / 2.0f,
+                    player->position.y + player->height
+                };
+
+                dustEmitter.Emit(particles, feetPosition, 5);
+
+                distanceSinceDust = std::fmod(
+                    distanceSinceDust,
+                    dustSpacing
+                );
+            }
+            //=============================================================
             distanceSinceFootstep += std::hypot(movedX, movedY);
 
             if (distanceSinceFootstep >= footstepSpacing) {
@@ -498,10 +645,40 @@ int main(int argc, char* argv[]) {
                 const bool clearAttackLine = scene.HasClearLine(
                     playerCenter, enemyCenter, player, aiObject
                 );
-
+                // поверка где находиться у нас враг
                 if (attackRequested && !playerHealth.IsDead() && clearAttackLine) {
                     if (playerCombat.TryAttack(*player, *aiObject, aiHealth)) {
-                        std::cout << "Enemy HP: " << aiHealth.GetCurrent() << '\n';
+                        float dx = enemyCenter.x - playerCenter.x;
+                        float dy = enemyCenter.y - playerCenter.y;
+
+                        std::string attackAnimation;
+
+                        // Определяем направление атаки
+                        if (std::abs(dx) > std::abs(dy)) {
+                            attackAnimation = dx > 0.0f
+                                ? "attack_right"
+                                : "attack_left";
+                        }
+                        else {
+                            attackAnimation = dy > 0.0f
+                                ? "attack_down"
+                                : "attack_up";
+                        }
+
+                        auto* animatedPlayer =
+                            dynamic_cast<AnimatedGameObject*>(player);
+
+                        if (animatedPlayer) {
+                            animatedPlayer->PlayAnimation(
+                                attackAnimation,
+                                true
+                            );
+                        }
+
+                        std::cout << "Enemy HP: "
+                                << aiHealth.GetCurrent() << '\n';
+
+                        emitHit(*aiObject);
                     }
                 }
 
@@ -512,7 +689,9 @@ int main(int argc, char* argv[]) {
                 }
                 //Атака противника
                 else if (aiController.GetState() == AIState::Chase && clearAttackLine) {
-                    aiCombat.TryAttack(*aiObject, *player, playerHealth);
+                    if (aiCombat.TryAttack(*aiObject, *player, playerHealth)) {
+                        emitHit(*player);
+                    }
                 }
             }
 
@@ -520,6 +699,9 @@ int main(int argc, char* argv[]) {
                 !playerHealth.IsDead() &&
                 trapZone.CheckEnter(player->GetCollider())) {
                 playerHealth.TakeDamage(trapDamage);
+
+                emitHit(*player);
+
                 std::cout << "Trap! HP: " << playerHealth.GetCurrent() << '\n';
             }
 
@@ -531,6 +713,9 @@ int main(int argc, char* argv[]) {
             }
             else if (action == TileAction::Spikes) {
                 playerHealth.TakeDamage(spikeDamaga);
+
+                emitHit(*player);
+
                 std::cout << "Spike! HP: " << playerHealth.GetCurrent() << "\n";
 
                 if (playerHealth.IsDead()) {
@@ -579,8 +764,12 @@ int main(int argc, char* argv[]) {
                     renderer.DrawRect(x, y, area.w, area.h, color.r, color.g, color.b);
                 }
             }
+            //отрисовка сцены
             scene.Draw(&renderer, &camera);
+            //отрисовка частиц
+            particles.Draw(&renderer, &camera);
 
+            //отрисовка тайлов (верхний слой)
             tilemap.DrawForeground(&renderer, &camera);
         }
 

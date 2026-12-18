@@ -13,6 +13,12 @@ Renderer::Renderer(SDL_Window* window) {
     if (!sdlRenderer) {
         std::cerr <<  "SDL_CreateRender Error: " << SDL_GetError() << "\n";
     }
+    else {
+        SDL_SetRenderDrawBlendMode(
+            sdlRenderer,
+            SDL_BLENDMODE_BLEND
+        );
+    }
 }
 
 Renderer::~Renderer() {

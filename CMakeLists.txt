@@ -91,6 +91,8 @@ add_executable(engine
     src/Pathfinder.cpp
     src/Combat.cpp
     src/TriggerZone.cpp
+    src/ParticleSystem.cpp
+    src/Animator.cpp
 )
 
 target_include_directories(engine PRIVATE include)
