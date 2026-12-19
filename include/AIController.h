@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameObject.h"
+#include "Component.h"
 #include <cstddef>
 #include <vector>
 
@@ -23,7 +24,7 @@ struct AIConfig {
     float replanInterval = 0.25f;  
 };
 
-class AIController {
+class AIController: public Component {
 private:
     AIConfig config;
     std::size_t patrolIndex = 0;

@@ -2,6 +2,7 @@
 
 #include "GameObject.h"
 #include "Health.h"
+#include "Component.h"
 
 struct AttackConfig {
     int damage = 10;
@@ -9,7 +10,7 @@ struct AttackConfig {
     float cooldown = 1.0f;
 };
 
-class Combat {
+class Combat: public Component {
 private:
     AttackConfig config;
     float remainingCooldown = 0.0f;
@@ -19,5 +20,15 @@ public:
     void Update(float dt);
     void Reset();
 
+    void OnUpdate(GameObject& owner, float dt) override {
+        Update(dt);
+    }
+
     bool TryAttack(const GameObject& attacker, const GameObject& target, Health& targetHealth);
+
+    bool TryBeginAttack(); // проверка возможности выполнения удара
+
+    float GetRange() const { // дальность атаки
+        return config.range;
+    }
 };

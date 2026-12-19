@@ -15,24 +15,46 @@ void Combat::Reset() {
 }
 
 bool Combat::TryAttack(const GameObject& attacker, const GameObject& target, Health& targetHealth) {
-    // Проверяем возможность удара
-    if (&attacker == &target || remainingCooldown > 0.0f || targetHealth.IsDead() || config.damage <= 0 || config.range < 0.0f) {
+    // Проверяем цель
+    if (&attacker == &target || targetHealth.IsDead()) {
         return false;
     }
 
-    //Расстояние между центрами обекта
-    float dx = target.position.x + target.width / 2.0f - (attacker.position.x + attacker.width / 2.0f);
+    // Расстояние между центрами объектов
+    float dx =
+        target.position.x + target.width / 2.0f -
+        (attacker.position.x + attacker.width / 2.0f);
 
-    float dy = target.position.y + target.height / 2.0f - (attacker.position.y + attacker.height / 2.0f);
+    float dy =
+        target.position.y + target.height / 2.0f -
+        (attacker.position.y + attacker.height / 2.0f);
 
     if (std::hypot(dx, dy) > config.range) {
         return false;
     }
 
-    //Нанесение урона
+    // Проверяем возможность выполнения атаки
+    if (!TryBeginAttack()) {
+        return false;
+    }
+
     targetHealth.TakeDamage(config.damage);
 
-    remainingCooldown = std::max(0.0f, config.cooldown);
+    return true;
+}
+
+bool Combat::TryBeginAttack() {
+    // Проверяем возможность атаки
+    if (remainingCooldown > 0.0f ||
+        config.damage <= 0 ||
+        config.range < 0.0f) {
+        return false;
+    }
+
+    remainingCooldown = std::max(
+        0.0f,
+        config.cooldown
+    );
 
     return true;
 }

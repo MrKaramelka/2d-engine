@@ -1,8 +1,9 @@
 #pragma once
 
+#include "Component.h"
 #include <algorithm>
 
-class Health {
+class Health: public Component {
 private:
     int maximum;
     int current;

@@ -1,6 +1,7 @@
 #include "Scene.h"
 #include "Physics.h"
 #include <algorithm>
+#include <cmath>
 
 GameObject* Scene::AddObject(std::unique_ptr<GameObject> obj) {
     // std::move передает владение объектом внутрь массива (вектора) сцены
@@ -15,11 +16,26 @@ bool Scene::CheckCollision(const GameObject* target) const {
 
 bool Scene::CheckCollision(const SDL_Rect& area, const GameObject* ignored) const {
     for (const auto& obj : objects) {
-        if (!obj || obj.get() == ignored || !obj->isSolid) {
+
+        if (!obj ||
+            obj.get() == ignored ||
+            !obj->isSolid) {
+
             continue;
         }
 
-        if (Physics::CheckAABB(area, obj->GetCollider())) {
+        // Проверяем совместимость групп коллизий
+        if (ignored &&
+            !ignored->CanCollideWith(*obj)) {
+
+            continue;
+        }
+
+        // Проверяем пересечение коллайдеров
+        if (Physics::CheckAABB(
+            area,
+            obj->GetCollider()
+        )) {
             return true;
         }
     }
@@ -27,13 +43,15 @@ bool Scene::CheckCollision(const SDL_Rect& area, const GameObject* ignored) cons
     return false;
 }
 
-bool Scene::HasClearLine(
-    const Vec2& from, const Vec2& to,
-    const GameObject* ignoredA, const GameObject* ignoredB
-) const {
+bool Scene::HasClearLine(const Vec2& from, const Vec2& to, const GameObject* ignoredA, const GameObject* ignoredB) const {
     for (const auto& obj : objects) {
         if (!obj || !obj->isSolid ||
             obj.get() == ignoredA || obj.get() == ignoredB) {
+            continue;
+        }
+
+        // Объекты одной группы не перекрывают видимость
+        if (ignoredA && !ignoredA->CanCollideWith(*obj)) {
             continue;
         }
 
@@ -131,4 +149,54 @@ void Scene::RemoveObject(const GameObject* object) {
     if (it != objects.end()) {
         objects.erase(it);
     }
+}
+
+GameObject* Scene::FindNearestVisibleObject(const GameObject& origin, float radius, const std::function<bool(const GameObject&)>& predicate) const {
+    GameObject* nearest = nullptr;
+
+    float nearestDistance = radius;
+
+    Vec2 originCenter{
+        origin.position.x + origin.width / 2.0f,
+        origin.position.y + origin.height / 2.0f
+    };
+
+    for (const auto& obj : objects) {
+        // Пропускаем неподходящие объекты
+        if (!obj ||
+            obj.get() == &origin ||
+            !predicate(*obj)) {
+            continue;
+        }
+
+        Vec2 objectCenter{
+            obj->position.x + obj->width / 2.0f,
+            obj->position.y + obj->height / 2.0f
+        };
+
+        float distance = std::hypot(
+            objectCenter.x - originCenter.x,
+            objectCenter.y - originCenter.y
+        );
+
+        // Проверяем расстояние
+        if (distance > nearestDistance) {
+            continue;
+        }
+
+        // Проверяем наличие препятствий
+        if (!HasClearLine(
+            originCenter,
+            objectCenter,
+            &origin,
+            obj.get()
+        )) {
+            continue;
+        }
+
+        nearestDistance = distance;
+        nearest = obj.get();
+    }
+
+    return nearest;
 }

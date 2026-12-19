@@ -15,8 +15,12 @@ public:
 
     void Update(float dt) override; // override - позволяет переопределить метод исключая ошибки
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr) override;
-
+    // менеджер анимации
     Animator& GetAnimator();
+    // направление (атаки)
+    const std::string& GetDirection() const {
+        return direction;
+    }
 
     bool PlayAnimation(
         const std::string& name,

@@ -1,9 +1,10 @@
 #pragma once
 
+#include "Component.h"
 #include <string>
 #include <unordered_map>
 
-class Inventory {
+class Inventory: public Component {
 private:
     std::unordered_map<std::string, int> items;
 public:

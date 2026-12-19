@@ -9,6 +9,9 @@ GameObject::GameObject(float x, float y, SDL_Texture* tex) {
 // Базовое обновление логики (простое движение)
 void GameObject::Update(float dt) {
     // управление по осям x и y происходит в Scene::Update
+    for (auto& pair : components) {
+        pair.second->OnUpdate(*this, dt);
+    }
 }
 
 // Базовая отрисовка
@@ -26,4 +29,19 @@ SDL_Rect GameObject::GetCollider() const {
         width,
         height
     };
+}
+
+bool GameObject::CanCollideWith(
+    const GameObject& other
+) const {
+
+    // Объекты одной ненулевой группы
+    // не сталкиваются друг с другом
+    if (collisionGroup != 0 &&
+        collisionGroup == other.collisionGroup) {
+
+        return false;
+    }
+
+    return true;
 }

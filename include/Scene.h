@@ -33,6 +33,23 @@ public:
         const GameObject* ignoredA, const GameObject* ignoredB
     ) const;
 
+    GameObject* FindNearestVisibleObject(const GameObject& origin, float radius, const std::function<bool(const GameObject&)>& predicate) const;
+
     //очистка сцены
     void Clear();
+
+    //чтобы делать любые группы объектов (например группу объектов с инвентарем или с ХП)
+    template<typename T>
+    std::vector<GameObject*> GetObjectsWithComponent() {
+        std::vector<GameObject*> result;
+
+        for (const auto& obj : objects) {
+
+            if (obj && obj->HasComponent<T>()) {
+                result.push_back(obj.get());
+            }
+        }
+
+        return result;
+    }
 };

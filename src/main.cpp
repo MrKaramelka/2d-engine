@@ -160,7 +160,7 @@ int main(int argc, char* argv[]) {
     Tilemap tilemap(128, texManager.Get("tileset"), 14, 14); // размер тайла который будет отображаться на картинке
 
     //=================================================================
-    Inventory inventory;
+    GameObject* player = nullptr; // сам игрок
     //конфиги
     InteractionConfig doorConfig;
 
@@ -169,8 +169,14 @@ int main(int argc, char* argv[]) {
     doorConfig.width = 128;
     doorConfig.height = 128;
 
-    doorConfig.onInteract = [&](Interactable& obj, const GameObject&) {
-        if (!inventory.TryConsume("key")) {
+    doorConfig.onInteract = [&](Interactable& obj, const GameObject& actor) {
+        if (!player || &actor != player) {
+            return false;
+        }
+
+        auto* inventory = player->GetComponent<Inventory>();
+
+        if (!inventory || !inventory->TryConsume("key")) {
             std::cout << "Door is locked\n";
             return false;
         }
@@ -181,6 +187,7 @@ int main(int argc, char* argv[]) {
         obj.interactionEnabled = false;
 
         audio.PlaySound("door_open");
+
         return true;
     };
 
@@ -229,12 +236,11 @@ int main(int argc, char* argv[]) {
     });
 
     // =====================указатель на игрока======================================
-    GameObject* player = nullptr;
+    
     // параметры игрока
     constexpr int maxHealth = 100;
     constexpr int medkitHeal = 30;
     constexpr int spikeDamaga = 25;
-    Health playerHealth(maxHealth);
     // для звука шагов==============================
     constexpr float footstepSpacing = 96.0f;
     float distanceSinceFootstep = 0.0f;
@@ -245,12 +251,7 @@ int main(int argc, char* argv[]) {
 
 
     bool wasMovementBlocked = false;
-
-    Combat playerCombat({10, 110.0f, 1.0f});
-
     //=========================указатель на NPC=============================
-
-    GameObject* aiObject = nullptr;
 
     AIConfig aiConfig;
 
@@ -263,33 +264,29 @@ int main(int argc, char* argv[]) {
     aiConfig.chaseSpeed = 140.0f;
     aiConfig.detectionRange = 240.0f;
     aiConfig.stopDistance = 90.0f;
-
-    AIController aiController(aiConfig);
-
-    Health aiHealth(60);
-
-    Combat aiCombat({10, 110.0f, 1.0f});
-
     //========================================================================
 
     // Лямбда для создания игрока и привязки камеры после загрузки уровня
-    auto spawnPlayer = [&]() {
-        //========xfcnbws=============
+    auto spawnPlayer = [&](int initialHealth) {
+        //========частицы=============
         particles.Clear();
         distanceSinceDust = 0.0f;
         //============ловушка=========
         trapZone.SetEnabled(true);
         trapZone.ResetContact();
-        //==========наш бот
-        aiObject = nullptr;
-        aiController.Reset();
-        aiHealth.Reset();
-        aiCombat.Reset();
-        //=============
-        playerCombat.Reset();
-        inventory.Clear();
+        //=========================
         Vec2 spawn = levelManager.GetCurrentSpawnPoint();
         auto p = std::make_unique<AnimatedGameObject>(spawn.x, spawn.y, texManager.Get("player_anim"), 58, 70, 4, 0.1f);
+        p->isSolid = true;
+        //============добавляем компаненты===========================
+        auto& health = p->AddComponent<Health>(maxHealth); 
+        health.TakeDamage(maxHealth - initialHealth); // чтобы при переход между уровнями сохранялось хп
+
+        p->AddComponent<Combat>(
+            AttackConfig{10, 110.0f, 1.0f}
+        );
+
+        p->AddComponent<Inventory>();
         //===============вычисление как разрезать анимацию атаки ========================
         SDL_Texture* attackTexture = texManager.Get("player_attack");
 
@@ -349,29 +346,89 @@ int main(int argc, char* argv[]) {
         camera.SetTarget(&player->position, player->width, player->height);
         //=================бот============================
         if (levelManager.GetCurrentLevelIndex() == 0) {
+            auto spawnZombie = [&](float x, float y, const AIConfig& config) {
+
             std::unique_ptr<GameObject> ai;
+
             SDL_Texture* zombie = texManager.Get("zombie_anim");
 
             int sheetWidth = 0;
             int sheetHeight = 0;
 
             if (zombie &&
-                SDL_QueryTexture(zombie, nullptr, nullptr, &sheetWidth, &sheetHeight) == 0 &&
-                sheetWidth >= 4 && sheetHeight >= 4 &&
-                sheetWidth % 4 == 0 && sheetHeight % 4 == 0) {
+                SDL_QueryTexture(
+                    zombie,
+                    nullptr,
+                    nullptr,
+                    &sheetWidth,
+                    &sheetHeight
+                ) == 0 &&
+                sheetWidth >= 4 &&
+                sheetHeight >= 4 &&
+                sheetWidth % 4 == 0 &&
+                sheetHeight % 4 == 0) {
+
                 ai = std::make_unique<AnimatedGameObject>(
-                    392.0f, 492.0f, zombie,
-                    sheetWidth / 4, sheetHeight / 4, 4, 0.14f
+                    x, y,
+                    zombie,
+                    sheetWidth / 4,
+                    sheetHeight / 4,
+                    4,
+                    0.14f
                 );
-            } else {
-                ai = std::make_unique<GameObject>(392.0f, 492.0f, texManager.Get("box"));
+            }
+            else {
+                ai = std::make_unique<GameObject>(
+                    x, y,
+                    texManager.Get("box")
+                );
             }
 
             ai->width = 56;
             ai->height = 56;
             ai->isSolid = true;
+            ai->collisionGroup = 1;
 
-            aiObject = scene.AddObject(std::move(ai));
+            ai->AddComponent<Health>(60);
+
+            ai->AddComponent<Combat>(
+                AttackConfig{10, 110.0f, 1.0f}
+            );
+
+            ai->AddComponent<AIController>(config);
+
+            scene.AddObject(std::move(ai));
+            };
+            // Первый противник
+            spawnZombie(392.0f, 492.0f, aiConfig);
+
+            // Второй противник
+            AIConfig secondConfig = aiConfig;
+
+            secondConfig.patrolPoints = {
+                {788.0f, 548.0f},
+                {1000.0f, 548.0f}
+            };
+
+            secondConfig.chaseSpeed = 160.0f;
+
+            spawnZombie(760.0f, 520.0f, secondConfig);
+
+            //==============разрушаемый ящик=================
+            auto box = std::make_unique<GameObject>(
+                300.0f,
+                400.0f,
+                texManager.Get("box")
+            );
+
+            box->width = 64;
+            box->height = 64;
+
+            box->AddComponent<Health>(50);
+
+            box->isSolid = true;
+
+            scene.AddObject(std::move(box));
         }
         //==================================================
         distanceSinceFootstep = 0.0f;
@@ -383,8 +440,11 @@ int main(int argc, char* argv[]) {
 
     //Лямбда функция для звука по перехода между уровнями
     auto goToNextLevel = [&]() {
+
+        int savedHealth = player->GetComponent<Health>()->GetCurrent();
+
         if (levelManager.LoadNextLevel()) {
-            spawnPlayer();
+            spawnPlayer(savedHealth);
 
             Vec2 center{
                 player->position.x + player->width / 2.0f,
@@ -434,6 +494,7 @@ int main(int argc, char* argv[]) {
             }
             
             if (stateAtStart == GameState::Playing) {
+
                 if (event.type == SDL_KEYDOWN && event.key.repeat == 0) {
                     interactionKeys.push_back(event.key.keysym.scancode);
                 }
@@ -467,9 +528,8 @@ int main(int argc, char* argv[]) {
         else if (primaryClicked && (stateAtStart == GameState::Menu || stateAtStart == GameState::GameOver)) {
             bool loaded = stateAtStart == GameState::Menu ? levelManager.LoadLevel(0) : levelManager.ReloadCurrentLevel();
             
-            if (loaded) {
-                playerHealth.Reset(); // сбрасываем хп
-                spawnPlayer();
+            if (loaded) { 
+                spawnPlayer(maxHealth); // создаем игрока
                 gameStates.SetState(GameState::Playing);
             }
             else {
@@ -515,9 +575,14 @@ int main(int argc, char* argv[]) {
             }
             //рестарт
             if (restartRequested && levelManager.ReloadCurrentLevel()) {
-                playerHealth.Reset(); // обновляем хп
-                spawnPlayer();
+                spawnPlayer(maxHealth);
             }
+
+            auto& playerHealth = *player->GetComponent<Health>();
+
+            auto& playerCombat = *player->GetComponent<Combat>();
+
+            auto& inventory = *player->GetComponent<Inventory>();
 
             // управление режимами камеры (тест)
             if (Input::IsKeyHeld(SDL_SCANCODE_1)) {
@@ -550,10 +615,28 @@ int main(int argc, char* argv[]) {
             Vec2 previousPosition = player->position;
 
             //===============указываем направление движения=====================
-            if (aiObject) {
-                aiController.Update(
-                    *aiObject, player, scene,
-                    tilemap.GetWorldWidth(), tilemap.GetWorldHeight(), dt
+            for (GameObject* object : scene.GetObjectsWithComponent<AIController>()) {
+
+                if (object == player) {
+                    continue;
+                }
+
+                auto* health = object->GetComponent<Health>();
+
+                if (health && health->IsDead()) {
+                    continue;
+                }
+
+                auto* aiController =
+                    object->GetComponent<AIController>();
+
+                aiController->Update(
+                    *object,
+                    player,
+                    scene,
+                    tilemap.GetWorldWidth(),
+                    tilemap.GetWorldHeight(),
+                    dt
                 );
             }
             // ==========обновление сцены=================
@@ -621,79 +704,161 @@ int main(int argc, char* argv[]) {
             );
 
             //==========атака=============================
-            playerCombat.Update(dt);
-            aiCombat.Update(dt);
+            //==================Атака игрока======================
 
-            if (aiObject) {
-                //Атака игрока
-                bool attackRequested = std::find(
-                    interactionKeys.begin(),
-                    interactionKeys.end(),
-                    SDL_SCANCODE_SPACE
-                ) != interactionKeys.end();
+            bool attackRequested = std::find(
+                interactionKeys.begin(),
+                interactionKeys.end(),
+                SDL_SCANCODE_SPACE
+            ) != interactionKeys.end();
 
-                const Vec2 playerCenter{
+            if (attackRequested && !playerHealth.IsDead()) {
+
+                // Ищем ближайший объект, которому можно нанести урон
+                GameObject* target = scene.FindNearestVisibleObject(
+                    *player,
+                    playerCombat.GetRange(),
+
+                    [](const GameObject& obj) {
+                        const auto* health = obj.GetComponent<Health>();
+
+                        return health && !health->IsDead();
+                    }
+                );
+
+                bool attackStarted = false;
+
+                if (target) {
+                    // Атака объекта
+                    auto& targetHealth = *target->GetComponent<Health>();
+
+                    attackStarted = playerCombat.TryAttack(
+                        *player,
+                        *target,
+                        targetHealth
+                    );
+                }
+                else {
+                    // Удар в воздух
+                    attackStarted = playerCombat.TryBeginAttack();
+                }
+
+                // Запускаем анимацию успешного начала атаки
+                if (attackStarted) {
+
+                    auto* animatedPlayer =
+                        dynamic_cast<AnimatedGameObject*>(player);
+
+                    if (animatedPlayer) {
+
+                        std::string direction =
+                            animatedPlayer->GetDirection();
+
+                        // Если есть цель, направляем удар в её сторону
+                        if (target) {
+
+                            float dx =
+                                target->position.x + target->width / 2.0f -
+                                (player->position.x + player->width / 2.0f);
+
+                            float dy =
+                                target->position.y + target->height / 2.0f -
+                                (player->position.y + player->height / 2.0f);
+
+                            if (std::abs(dx) > std::abs(dy)) {
+                                direction = dx > 0.0f ? "right" : "left";
+                            }
+                            else {
+                                direction = dy > 0.0f ? "down" : "up";
+                            }
+                        }
+
+                        animatedPlayer->PlayAnimation(
+                            "attack_" + direction,
+                            true
+                        );
+                    }
+
+                    // Обрабатываем последствия попадания
+                    if (target) {
+
+                        auto& targetHealth =
+                            *target->GetComponent<Health>();
+
+                        emitHit(*target);
+
+                        std::cout << "Target HP: "
+                                << targetHealth.GetCurrent()
+                                << '\n';
+
+                        // Уничтожаем объект
+                        if (targetHealth.IsDead()) {
+                            scene.RemoveObject(target);
+                        }
+                    }
+                }
+            }
+            //==================Атака противника======================
+
+            for (GameObject* object : scene.GetObjectsWithComponent<AIController>()) {
+
+                if (playerHealth.IsDead()) {
+                    break;
+                }
+
+                if (object == player) {
+                    continue;
+                }
+
+                auto* health = object->GetComponent<Health>();
+
+                if (health && health->IsDead()) {
+                    continue;
+                }
+
+                auto* combat = object->GetComponent<Combat>();
+
+                auto* aiController =
+                    object->GetComponent<AIController>();
+
+                // Объект не умеет атаковать
+                if (!combat) {
+                    continue;
+                }
+
+                // Объект не преследует игрока
+                if (aiController->GetState() != AIState::Chase) {
+                    continue;
+                }
+
+                Vec2 playerCenter{
                     player->position.x + player->width / 2.0f,
                     player->position.y + player->height / 2.0f
                 };
 
-                const Vec2 enemyCenter{
-                    aiObject->position.x + aiObject->width / 2.0f,
-                    aiObject->position.y + aiObject->height / 2.0f
+                Vec2 objectCenter{
+                    object->position.x + object->width / 2.0f,
+                    object->position.y + object->height / 2.0f
                 };
 
-                const bool clearAttackLine = scene.HasClearLine(
-                    playerCenter, enemyCenter, player, aiObject
-                );
-                // поверка где находиться у нас враг
-                if (attackRequested && !playerHealth.IsDead() && clearAttackLine) {
-                    if (playerCombat.TryAttack(*player, *aiObject, aiHealth)) {
-                        float dx = enemyCenter.x - playerCenter.x;
-                        float dy = enemyCenter.y - playerCenter.y;
-
-                        std::string attackAnimation;
-
-                        // Определяем направление атаки
-                        if (std::abs(dx) > std::abs(dy)) {
-                            attackAnimation = dx > 0.0f
-                                ? "attack_right"
-                                : "attack_left";
-                        }
-                        else {
-                            attackAnimation = dy > 0.0f
-                                ? "attack_down"
-                                : "attack_up";
-                        }
-
-                        auto* animatedPlayer =
-                            dynamic_cast<AnimatedGameObject*>(player);
-
-                        if (animatedPlayer) {
-                            animatedPlayer->PlayAnimation(
-                                attackAnimation,
-                                true
-                            );
-                        }
-
-                        std::cout << "Enemy HP: "
-                                << aiHealth.GetCurrent() << '\n';
-
-                        emitHit(*aiObject);
-                    }
+                if (!scene.HasClearLine(
+                    objectCenter,
+                    playerCenter,
+                    object,
+                    player
+                )) {
+                    continue;
                 }
 
-                //Уничтожение противника
-                if (aiHealth.IsDead()) {
-                    scene.RemoveObject(aiObject);
-                    aiObject = nullptr;
-                }
-                //Атака противника
-                else if (aiController.GetState() == AIState::Chase && clearAttackLine) {
-                    if (aiCombat.TryAttack(*aiObject, *player, playerHealth)) {
-                        emitHit(*player);
-                    }
+                if (combat->TryAttack(
+                    *object,
+                    *player,
+                    playerHealth
+                )) {
+                    emitHit(*player);
                 }
             }
+            //=====================================================
 
             if (levelManager.GetCurrentLevelIndex() == 1 &&
                 !playerHealth.IsDead() &&
@@ -774,18 +939,46 @@ int main(int argc, char* argv[]) {
         }
 
         if (drawState == GameState::Playing) {
+            auto& playerHealth = *player->GetComponent<Health>();
+            auto& inventory = *player->GetComponent<Inventory>();
+
             fpsLabel.Draw(12, 12);
             levelLabel.Draw(12, 40);
-            //===================================
-            if (aiObject) {
-                int x = static_cast<int>(aiObject->position.x) - static_cast<int>(camera.position.x);
+            //=================Здоровье объектов=================
 
-                int y = static_cast<int>(aiObject->position.y) - static_cast<int>(camera.position.y) - 10;
+            for (GameObject* object :
+                scene.GetObjectsWithComponent<Health>()) {
 
-                int filledWidth = static_cast<int>(aiObject->width * aiHealth.GetRatio());
+                // Здоровье игрока отображается отдельно в интерфейсе
+                if (object == player) {
+                    continue;
+                }
 
-                renderer.DrawRect(x, y, aiObject->width, 6, 52, 48, 57);
-                renderer.DrawRect(x, y, filledWidth, 6, 220, 65, 75);
+                const auto* health = object->GetComponent<Health>();
+
+                int x =
+                    static_cast<int>(object->position.x) -
+                    static_cast<int>(camera.position.x);
+
+                int y =
+                    static_cast<int>(object->position.y) -
+                    static_cast<int>(camera.position.y) - 10;
+
+                int filledWidth = static_cast<int>(
+                    object->width * health->GetRatio()
+                );
+
+                renderer.DrawRect(
+                    x, y,
+                    object->width, 6,
+                    52, 48, 57
+                );
+
+                renderer.DrawRect(
+                    x, y,
+                    filledWidth, 6,
+                    220, 65, 75
+                );
             }
             //===================================
             constexpr int healthBarWidth = 160;
