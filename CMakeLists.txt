@@ -93,6 +93,8 @@ add_executable(engine
     src/TriggerZone.cpp
     src/ParticleSystem.cpp
     src/Animator.cpp
+    src/EntityFactory.cpp
+    src/FactionManager.cpp
 )
 
 target_include_directories(engine PRIVATE include)

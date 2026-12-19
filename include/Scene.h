@@ -33,8 +33,11 @@ public:
         const GameObject* ignoredA, const GameObject* ignoredB
     ) const;
 
+    // поиск ближайшего с учетом препятствий
     GameObject* FindNearestVisibleObject(const GameObject& origin, float radius, const std::function<bool(const GameObject&)>& predicate) const;
 
+    //поиск ближайшего даже за стеной
+    GameObject* FindNearestObject(const GameObject& origin,float radius,const std::function<bool(const GameObject&)>& predicate,bool requireClearLine = false) const;
     //очистка сцены
     void Clear();
 

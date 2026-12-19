@@ -3,7 +3,10 @@
 #include <iostream>
 
 LevelManager::LevelManager(Scene& scene, Tilemap& tilemap, Camera2D& camera, TextureManager& texManager) :
-    scene(scene), tilemap(tilemap), camera(camera), texManager(texManager) {}
+    scene(scene),
+    tilemap(tilemap),
+    camera(camera),
+    entityFactory(texManager) {}
 
 void LevelManager::AddLevel(const LevelConfig& config) {
     levels.push_back(config);
@@ -29,37 +32,12 @@ bool LevelManager::LoadLevel(int index) {
     // 3 генерируем коллайдеры для нового уроня
     tilemap.PopulateColliders(scene, cfg.solidTileID);
 
-    // создаем статические обекты
+    // Создаём игровые объекты через фабрику
     for (const auto& objCfg : cfg.objects) {
 
-        SDL_Texture* texture = texManager.Get(objCfg.textureKey);
+        auto object = entityFactory.Create(objCfg);
 
-        if (objCfg.type == ObjectSpawnType::Pickup) {
-            scene.AddObject(std::make_unique<Pickup>(
-                objCfg.position.x, objCfg.position.y, objCfg.pickupId, texture
-            ));
-            continue;
-        }
-        //
-        if (objCfg.type == ObjectSpawnType::Interactable) {
-            auto obj = std::make_unique<Interactable>(
-                objCfg.position.x, 
-                objCfg.position.y, 
-                texture,
-                objCfg.interaction
-            );
-
-            obj->isSolid = objCfg.isSolid;
-
-            scene.AddObject(std::move(obj));
-            continue;
-        }
-
-        auto obj = std::make_unique<GameObject>(
-            objCfg.position.x, objCfg.position.y, texture
-        );
-        obj->isSolid = objCfg.isSolid;
-        scene.AddObject(std::move(obj));
+        scene.AddObject(std::move(object));
     }
 
     tilemap.ApplyBoundsToCamera(camera);

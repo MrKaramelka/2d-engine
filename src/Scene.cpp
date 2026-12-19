@@ -151,7 +151,7 @@ void Scene::RemoveObject(const GameObject* object) {
     }
 }
 
-GameObject* Scene::FindNearestVisibleObject(const GameObject& origin, float radius, const std::function<bool(const GameObject&)>& predicate) const {
+GameObject* Scene::FindNearestObject(const GameObject& origin, float radius, const std::function<bool(const GameObject&)>& predicate, bool requireClearLine) const {
     GameObject* nearest = nullptr;
 
     float nearestDistance = radius;
@@ -185,7 +185,7 @@ GameObject* Scene::FindNearestVisibleObject(const GameObject& origin, float radi
         }
 
         // Проверяем наличие препятствий
-        if (!HasClearLine(
+        if (requireClearLine && !HasClearLine(
             originCenter,
             objectCenter,
             &origin,
@@ -199,4 +199,18 @@ GameObject* Scene::FindNearestVisibleObject(const GameObject& origin, float radi
     }
 
     return nearest;
+}
+
+GameObject* Scene::FindNearestVisibleObject(
+    const GameObject& origin,
+    float radius,
+    const std::function<bool(const GameObject&)>& predicate
+) const {
+
+    return FindNearestObject(
+        origin,
+        radius,
+        predicate,
+        true
+    );
 }

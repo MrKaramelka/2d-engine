@@ -59,9 +59,7 @@ void AIController::Update(GameObject& obj, const GameObject* target, const Scene
 
     //Преследование цели
     // В погоне разрешаем врагу отойти дальше, пока он обходит препятствие.
-    const float chaseRange = state == AIState::Chase
-        ? std::max(config.detectionRange, config.loseRange)
-        : config.detectionRange;
+    const float chaseRange = GetSearchRange();
 
     if (target && Distance(center, GetCenter(*target)) <= chaseRange) {
         state = AIState::Chase;
@@ -108,4 +106,16 @@ void AIController::Update(GameObject& obj, const GameObject* target, const Scene
     }
 
     MoveTowards(obj, config.patrolPoints[patrolIndex], config.patrolSpeed, dt, 0.0f);
+}
+
+float AIController::GetSearchRange() const {
+
+    if (state == AIState::Chase) {
+        return std::max(
+            config.detectionRange,
+            config.loseRange
+        );
+    }
+
+    return config.detectionRange;
 }

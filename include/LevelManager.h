@@ -7,22 +7,10 @@
 #include "Vec2.h"
 #include "TextureManager.h"
 #include "Interactable.h"
+#include "EntityConfig.h"
+#include "EntityFactory.h"
 
-enum class ObjectSpawnType {
-    Static,
-    Interactable,
-    Pickup
-};
-
-struct ObjectSpawn {
-    std::string textureKey; // ключ текстуры
-    Vec2 position;
-    bool isSolid = true;
-    ObjectSpawnType type = ObjectSpawnType::Static;
-    std::string pickupId{}; // поле обектов для подбора
-    InteractionConfig interaction{}; // поле обектов для взаимодействия
-};
-
+using ObjectSpawn = EntityConfig;
 struct LevelConfig {
     std::string mapPath;
     Vec2 playerSpawn;
@@ -38,7 +26,7 @@ private:
     Scene& scene;
     Tilemap& tilemap;
     Camera2D& camera;
-    TextureManager& texManager;
+    EntityFactory entityFactory;
 
     std::vector<LevelConfig> levels;
     int currentLevelIndex = -1;

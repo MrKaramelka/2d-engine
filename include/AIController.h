@@ -45,5 +45,7 @@ public:
     GameObject& obj, const GameObject* target,
     const Scene& scene, int worldWidth, int worldHeight, float dt
     );
+
+    float GetSearchRange() const;
 };
 

@@ -22,6 +22,9 @@
 #include "Combat.h"
 #include "TriggerZone.h"
 #include "ParticleSystem.h"
+#include "EntityFactory.h"
+#include "Faction.h"
+#include "FactionManager.h"
 #include <Camera2D.h>
 #include <iostream>
 #include <cmath>
@@ -39,11 +42,8 @@ int main(int argc, char* argv[]) {
 
     AudioManager audio;
     audio.LoadSound("door_open", "assets/audio/door_open.wav");
-
     audio.LoadSound("level_transition", "assets/audio/level_transition.wav");
-
     audio.LoadSound("footstep", "assets/audio/footstep.wav");
-
     audio.LoadSound("collision", "assets/audio/collision.wav");
 
 
@@ -55,9 +55,7 @@ int main(int argc, char* argv[]) {
     texManager.Load("player_anim", "assets/texture/player_mini_anim.png");
     texManager.Load("player_attack", "assets/texture/player_attack.png");
     texManager.Load("box", "assets/texture/box (3).png");
-
     texManager.Load("tileset", "assets/texture/tile_grass2.png");
-
     texManager.Load("medkit", "assets/texture/medkit.png");
     const bool hasClosedDoorTexture = texManager.Load("door_closed", "assets/texture/door_closed.png");
     texManager.Load("door_open", "assets/texture/door_open.png");
@@ -212,12 +210,124 @@ int main(int argc, char* argv[]) {
     //===============================================================================
 
     LevelManager levelManager(scene, tilemap, camera, texManager);
+    //======================настройка команд================================
+    FactionManager factionManager;
+
+    // Игрок и монстры
+    factionManager.SetRelation(
+        "players",
+        "monsters",
+        FactionRelation::Hostile
+    );
+
+    // Охрана и монстры
+    factionManager.SetRelation(
+        "guards",
+        "monsters",
+        FactionRelation::Hostile
+    );
+
+    // Игрок и охрана
+    factionManager.SetRelation(
+        "players",
+        "guards",
+        FactionRelation::Friendly
+    );
+    //=========================указатель на NPC=============================
+
+    AIConfig aiConfig;
+
+    aiConfig.patrolPoints = {
+        {420.0f, 520.0f},
+        {900.0f, 520.0f}
+    };
+
+    aiConfig.patrolSpeed = 90.0f;
+    aiConfig.chaseSpeed = 140.0f;
+    aiConfig.detectionRange = 240.0f;
+    aiConfig.stopDistance = 90.0f;
+    //===========================лямбда для бота===============================
+
+    auto makeZombieConfig = [](Vec2 position, const AIConfig& aiConfig, const std::string& faction = "monsters") {
+        EntityConfig config;
+
+        config.textureKey = "zombie_anim";
+        config.fallbackTextureKey = "box";
+
+        config.position = position;
+
+        config.type = ObjectSpawnType::Animated;
+
+        config.width = 56;
+        config.height = 56;
+
+        config.isSolid = true;
+        config.collisionGroup = 1;
+
+        config.animation.frameCount = 4;
+        config.animation.frameDuration = 0.14f;
+
+        // Подключаем необходимые компоненты
+        config.configure = [aiConfig, faction](GameObject& object) {
+
+            object.AddComponent<Health>(60);
+
+            object.AddComponent<Combat>(
+                AttackConfig{10, 110.0f, 1.0f}
+            );
+
+            object.AddComponent<AIController>(aiConfig);
+
+            object.AddComponent<Faction>(faction);
+
+        };
+
+        return config;
+    };
+    //====================создание ботов======================
+    EntityConfig zombie1 = makeZombieConfig(
+        {392.0f, 492.0f},
+        aiConfig
+    );
+
+    AIConfig secondConfig = aiConfig;
+
+    secondConfig.patrolPoints = {
+        {788.0f, 548.0f},
+        {1000.0f, 548.0f}
+    };
+
+    secondConfig.chaseSpeed = 160.0f;
+
+    EntityConfig zombie2 = makeZombieConfig(
+        {760.0f, 520.0f},
+        secondConfig, "guards"
+    );
+    //========================ящик конфиг==================================
+    EntityConfig boxConfig;
+
+    boxConfig.textureKey = "box";
+    boxConfig.position = {300.0f, 400.0f};
+
+    boxConfig.width = 64;
+    boxConfig.height = 64;
+
+    boxConfig.isSolid = true;
+
+    boxConfig.configure = [](GameObject& object) {
+
+        object.AddComponent<Health>(50);
+    };
+    //======================================================================
 
     levelManager.AddLevel({"levels/level1.csv", Vec2{150.0f, 150.0f}, 1, 10,
         {
             {"box", Vec2{500.0f, 300.0f}, true},
             {"box", Vec2{1500.0f, 400.0f}, true},
-            {"medkit", Vec2{172.0f, 682.0f}, false, ObjectSpawnType::Pickup, "medkit"}
+            {"medkit", Vec2{172.0f, 682.0f}, false, ObjectSpawnType::Pickup, "medkit"},
+            zombie1,
+            zombie2,
+            boxConfig
         },
         {{"levels/level1_foreground.csv", TileLayerType::Foreground}}
     });
@@ -248,23 +358,9 @@ int main(int argc, char* argv[]) {
     constexpr float dustSpacing = 24.0f;
     float distanceSinceDust = 0.0f;
     //=============================================
-
-
     bool wasMovementBlocked = false;
-    //=========================указатель на NPC=============================
-
-    AIConfig aiConfig;
-
-    aiConfig.patrolPoints = {
-        {420.0f, 520.0f},
-        {900.0f, 520.0f}
-    };
-
-    aiConfig.patrolSpeed = 90.0f;
-    aiConfig.chaseSpeed = 140.0f;
-    aiConfig.detectionRange = 240.0f;
-    aiConfig.stopDistance = 90.0f;
     //========================================================================
+    EntityFactory entityFactory(texManager);
 
     // Лямбда для создания игрока и привязки камеры после загрузки уровня
     auto spawnPlayer = [&](int initialHealth) {
@@ -275,9 +371,24 @@ int main(int argc, char* argv[]) {
         trapZone.SetEnabled(true);
         trapZone.ResetContact();
         //=========================
-        Vec2 spawn = levelManager.GetCurrentSpawnPoint();
-        auto p = std::make_unique<AnimatedGameObject>(spawn.x, spawn.y, texManager.Get("player_anim"), 58, 70, 4, 0.1f);
-        p->isSolid = true;
+        EntityConfig playerConfig;
+
+        playerConfig.textureKey = "player_anim";
+
+        playerConfig.position =
+            levelManager.GetCurrentSpawnPoint();
+
+        playerConfig.type = ObjectSpawnType::Animated;
+
+        playerConfig.isSolid = true;
+        playerConfig.collisionGroup = 1;
+
+        playerConfig.animation.frameWidth = 58;
+        playerConfig.animation.frameHeight = 70;
+        playerConfig.animation.frameCount = 4;
+        playerConfig.animation.frameDuration = 0.1f;
+
+        auto p = entityFactory.Create(playerConfig);
         //============добавляем компаненты===========================
         auto& health = p->AddComponent<Health>(maxHealth); 
         health.TakeDamage(maxHealth - initialHealth); // чтобы при переход между уровнями сохранялось хп
@@ -287,13 +398,17 @@ int main(int argc, char* argv[]) {
         );
 
         p->AddComponent<Inventory>();
+
+        p->AddComponent<Faction>("players");
         //===============вычисление как разрезать анимацию атаки ========================
+        auto* animatedPlayer = dynamic_cast<AnimatedGameObject*>(p.get());
+
         SDL_Texture* attackTexture = texManager.Get("player_attack");
 
         int attackWidth = 0;
         int attackHeight = 0;
 
-        if (attackTexture &&
+        if (animatedPlayer && attackTexture &&
             SDL_QueryTexture(
                 attackTexture,
                 nullptr,
@@ -335,7 +450,7 @@ int main(int argc, char* argv[]) {
                     });
                 }
 
-                p->GetAnimator().AddAnimation(
+                animatedPlayer->GetAnimator().AddAnimation(
                     std::string("attack_") + directions[row],
                     attackClip
                 );
@@ -344,92 +459,6 @@ int main(int argc, char* argv[]) {
         //========================================================
         player = scene.AddObject(std::move(p));
         camera.SetTarget(&player->position, player->width, player->height);
-        //=================бот============================
-        if (levelManager.GetCurrentLevelIndex() == 0) {
-            auto spawnZombie = [&](float x, float y, const AIConfig& config) {
-
-            std::unique_ptr<GameObject> ai;
-
-            SDL_Texture* zombie = texManager.Get("zombie_anim");
-
-            int sheetWidth = 0;
-            int sheetHeight = 0;
-
-            if (zombie &&
-                SDL_QueryTexture(
-                    zombie,
-                    nullptr,
-                    nullptr,
-                    &sheetWidth,
-                    &sheetHeight
-                ) == 0 &&
-                sheetWidth >= 4 &&
-                sheetHeight >= 4 &&
-                sheetWidth % 4 == 0 &&
-                sheetHeight % 4 == 0) {
-
-                ai = std::make_unique<AnimatedGameObject>(
-                    x, y,
-                    zombie,
-                    sheetWidth / 4,
-                    sheetHeight / 4,
-                    4,
-                    0.14f
-                );
-            }
-            else {
-                ai = std::make_unique<GameObject>(
-                    x, y,
-                    texManager.Get("box")
-                );
-            }
-
-            ai->width = 56;
-            ai->height = 56;
-            ai->isSolid = true;
-            ai->collisionGroup = 1;
-
-            ai->AddComponent<Health>(60);
-
-            ai->AddComponent<Combat>(
-                AttackConfig{10, 110.0f, 1.0f}
-            );
-
-            ai->AddComponent<AIController>(config);
-
-            scene.AddObject(std::move(ai));
-            };
-            // Первый противник
-            spawnZombie(392.0f, 492.0f, aiConfig);
-
-            // Второй противник
-            AIConfig secondConfig = aiConfig;
-
-            secondConfig.patrolPoints = {
-                {788.0f, 548.0f},
-                {1000.0f, 548.0f}
-            };
-
-            secondConfig.chaseSpeed = 160.0f;
-
-            spawnZombie(760.0f, 520.0f, secondConfig);
-
-            //==============разрушаемый ящик=================
-            auto box = std::make_unique<GameObject>(
-                300.0f,
-                400.0f,
-                texManager.Get("box")
-            );
-
-            box->width = 64;
-            box->height = 64;
-
-            box->AddComponent<Health>(50);
-
-            box->isSolid = true;
-
-            scene.AddObject(std::move(box));
-        }
         //==================================================
         distanceSinceFootstep = 0.0f;
         wasMovementBlocked = false;
@@ -614,8 +643,9 @@ int main(int argc, char* argv[]) {
             TileCell previousCell = getPlayerCell();
             Vec2 previousPosition = player->position;
 
-            //===============указываем направление движения=====================
-            for (GameObject* object : scene.GetObjectsWithComponent<AIController>()) {
+            //=================Обновление ИИ=================
+            for (GameObject* object :
+                scene.GetObjectsWithComponent<AIController>()) {
 
                 if (object == player) {
                     continue;
@@ -630,9 +660,29 @@ int main(int argc, char* argv[]) {
                 auto* aiController =
                     object->GetComponent<AIController>();
 
+                // Поиск ближайшего врага
+                GameObject* target = scene.FindNearestObject(
+                    *object,
+                    aiController->GetSearchRange(),
+
+                    [&](const GameObject& candidate) {
+
+                        const auto* targetHealth =
+                            candidate.GetComponent<Health>();
+
+                        return targetHealth &&
+                            !targetHealth->IsDead() &&
+                            factionManager.IsHostile(
+                                *object,
+                                candidate
+                            );
+                    }
+                );
+
+                // Обновление поведения объекта
                 aiController->Update(
                     *object,
-                    player,
+                    target,
                     scene,
                     tilemap.GetWorldWidth(),
                     tilemap.GetWorldHeight(),
@@ -719,10 +769,17 @@ int main(int argc, char* argv[]) {
                     *player,
                     playerCombat.GetRange(),
 
-                    [](const GameObject& obj) {
-                        const auto* health = obj.GetComponent<Health>();
+                    [&](const GameObject& obj) {
 
-                        return health && !health->IsDead();
+                        const auto* health =
+                            obj.GetComponent<Health>();
+
+                        return health &&
+                            !health->IsDead() &&
+                            factionManager.CanDamage(
+                                *player,
+                                obj
+                            );
                     }
                 );
 
@@ -798,13 +855,12 @@ int main(int argc, char* argv[]) {
                     }
                 }
             }
-            //==================Атака противника======================
+            //==================Атака сущностей==================
 
-            for (GameObject* object : scene.GetObjectsWithComponent<AIController>()) {
+            std::vector<GameObject*> defeatedObjects;
 
-                if (playerHealth.IsDead()) {
-                    break;
-                }
+            for (GameObject* object :
+                scene.GetObjectsWithComponent<AIController>()) {
 
                 if (object == player) {
                     continue;
@@ -821,42 +877,58 @@ int main(int argc, char* argv[]) {
                 auto* aiController =
                     object->GetComponent<AIController>();
 
-                // Объект не умеет атаковать
-                if (!combat) {
+                if (!combat ||
+                    aiController->GetState() != AIState::Chase) {
                     continue;
                 }
 
-                // Объект не преследует игрока
-                if (aiController->GetState() != AIState::Chase) {
+                // Поиск доступной цели для атаки
+                GameObject* target = scene.FindNearestVisibleObject(
+                    *object,
+                    combat->GetRange(),
+
+                    [&](const GameObject& candidate) {
+
+                        const auto* targetHealth =
+                            candidate.GetComponent<Health>();
+
+                        return targetHealth &&
+                            !targetHealth->IsDead() &&
+                            factionManager.IsHostile(
+                                *object,
+                                candidate
+                            );
+                    }
+                );
+
+                if (!target) {
                     continue;
                 }
 
-                Vec2 playerCenter{
-                    player->position.x + player->width / 2.0f,
-                    player->position.y + player->height / 2.0f
-                };
+                auto& targetHealth =
+                    *target->GetComponent<Health>();
 
-                Vec2 objectCenter{
-                    object->position.x + object->width / 2.0f,
-                    object->position.y + object->height / 2.0f
-                };
-
-                if (!scene.HasClearLine(
-                    objectCenter,
-                    playerCenter,
-                    object,
-                    player
-                )) {
-                    continue;
-                }
-
+                // Выполняем атаку
                 if (combat->TryAttack(
                     *object,
-                    *player,
-                    playerHealth
+                    *target,
+                    targetHealth
                 )) {
-                    emitHit(*player);
+
+                    emitHit(*target);
+
+                    // Запоминаем уничтоженные сущности
+                    if (targetHealth.IsDead() &&
+                        target != player) {
+
+                        defeatedObjects.push_back(target);
+                    }
                 }
+            }
+
+            // Удаляем объекты после завершения цикла
+            for (GameObject* object : defeatedObjects) {
+                scene.RemoveObject(object);
             }
             //=====================================================
 
