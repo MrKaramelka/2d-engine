@@ -1,4 +1,5 @@
 #include "Combat.h"
+#include "DamageSystem.h"
 #include <algorithm>
 #include <cmath>
 
@@ -14,13 +15,19 @@ void Combat::Reset() {
     remainingCooldown = 0.0f;
 }
 
-bool Combat::TryAttack(const GameObject& attacker, const GameObject& target, Health& targetHealth) {
+bool Combat::TryAttack(const GameObject& attacker, GameObject& target, EventManager& events) {
+
+    auto* targetHealth =
+        target.GetComponent<Health>();
+
     // Проверяем цель
-    if (&attacker == &target || targetHealth.IsDead()) {
+    if (&attacker == &target ||
+        !targetHealth ||
+        targetHealth->IsDead()) {
+
         return false;
     }
 
-    // Расстояние между центрами объектов
     float dx =
         target.position.x + target.width / 2.0f -
         (attacker.position.x + attacker.width / 2.0f);
@@ -29,18 +36,22 @@ bool Combat::TryAttack(const GameObject& attacker, const GameObject& target, Hea
         target.position.y + target.height / 2.0f -
         (attacker.position.y + attacker.height / 2.0f);
 
+    // Проверяем дальность атаки
     if (std::hypot(dx, dy) > config.range) {
         return false;
     }
 
-    // Проверяем возможность выполнения атаки
+    // Проверяем перезарядку
     if (!TryBeginAttack()) {
         return false;
     }
 
-    targetHealth.TakeDamage(config.damage);
-
-    return true;
+    // Наносим урон через общую систему
+    return DamageSystem::ApplyDamage(
+        target,
+        config.damage,
+        events
+    ) > 0;
 }
 
 bool Combat::TryBeginAttack() {

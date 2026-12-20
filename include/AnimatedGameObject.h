@@ -28,4 +28,14 @@ public:
     );
 
     void UseMovementAnimations();
+
+    // Запускает направленную анимацию относительно цели
+    bool PlayDirectionalAnimation(
+        const std::string& prefix,
+        const GameObject* target = nullptr,
+        bool resumeMovement = true
+    );
+
+    // Обновляет состояние и кадры анимации
+    void UpdateAnimation(float dt);
 };

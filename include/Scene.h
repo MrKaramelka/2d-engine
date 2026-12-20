@@ -16,12 +16,9 @@ public:
     void Update(float dt);
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
 
-    //взаимодействие с объектами
-    bool TryInteract(const GameObject& actor, SDL_Scancode key);
+    void DrawColliders(Renderer* renderer, const Camera2D* camera = nullptr) const;
 
     bool CheckCollision(const GameObject* target) const;
-    // Подбор предметов
-    bool TryCollectPickup(const GameObject& collector, const std::function<bool(const Pickup&)>& tryApply);
 
     //удаление обекта
     void RemoveObject(const GameObject* object);
@@ -40,6 +37,9 @@ public:
     GameObject* FindNearestObject(const GameObject& origin,float radius,const std::function<bool(const GameObject&)>& predicate,bool requireClearLine = false) const;
     //очистка сцены
     void Clear();
+
+    // Возвращает указатели на все игровые объекты сцены
+    std::vector<GameObject*> GetObjects();
 
     //чтобы делать любые группы объектов (например группу объектов с инвентарем или с ХП)
     template<typename T>

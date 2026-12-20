@@ -28,21 +28,44 @@ std::vector<Vec2> Pathfinder::FindPath(
     int worldHeight,
     float stopDistance
 ) {
-    if (mover.width <= 0 || mover.height <= 0 ||
-        mover.position.x < 0.0f || mover.position.y < 0.0f ||
-        mover.position.x + mover.width > worldWidth ||
-        mover.position.y + mover.height > worldHeight) {
+    SDL_Rect collider = mover.GetLocalCollider();
+
+    // Начальная позиция именно коллайдера
+    float startX = mover.position.x + collider.x;
+    float startY = mover.position.y + collider.y;
+
+    // Проверяем границы карты
+    if (collider.w <= 0 ||
+        collider.h <= 0 ||
+        startX < 0.0f ||
+        startY < 0.0f ||
+        startX + collider.w > worldWidth ||
+        startY + collider.h > worldHeight) {
+
         return {};
     }
 
-    // Сдвигаем сетку так, чтобы стартовый узел совпал с позицией врага.
-    const int startCol = static_cast<int>(mover.position.x / gridStep);
-    const int startRow = static_cast<int>(mover.position.y / gridStep);
-    const float originX = mover.position.x - startCol * gridStep;
-    const float originY = mover.position.y - startRow * gridStep;
+    // Вычисляем положение в сетке
+    const int startCol =
+        static_cast<int>(startX / gridStep);
 
-    const int cols = static_cast<int>((worldWidth - mover.width - originX) / gridStep) + 1;
-    const int rows = static_cast<int>((worldHeight - mover.height - originY) / gridStep) + 1;
+    const int startRow =
+        static_cast<int>(startY / gridStep);
+
+    const float originX =
+        startX - startCol * gridStep;
+
+    const float originY =
+        startY - startRow * gridStep;
+
+    const int cols = static_cast<int>(
+        (worldWidth - collider.w - originX) / gridStep
+    ) + 1;
+
+    const int rows = static_cast<int>(
+        (worldHeight - collider.h - originY) / gridStep
+    ) + 1;
+
     const int start = startRow * cols + startCol;
 
     const Vec2 targetCenter{
@@ -60,11 +83,11 @@ std::vector<Vec2> Pathfinder::FindPath(
     auto centerAt = [&](int index) -> Vec2 {
         const Vec2 position = positionAt(index);
         return {
-            position.x + mover.width / 2.0f,
-            position.y + mover.height / 2.0f
+            position.x - collider.x + mover.width / 2.0f,
+            position.y - collider.y + mover.height / 2.0f
         };
     };
-
+    
     auto distanceToTarget = [&](const Vec2& center) {
         return std::hypot(targetCenter.x - center.x, targetCenter.y - center.y);
     };
@@ -132,8 +155,8 @@ std::vector<Vec2> Pathfinder::FindPath(
             const SDL_Rect sweptArea{
                 std::min(fromX, toX),
                 std::min(fromY, toY),
-                mover.width + std::abs(toX - fromX),
-                mover.height + std::abs(toY - fromY)
+                collider.w + std::abs(toX - fromX),
+                collider.h + std::abs(toY - fromY)
             };
 
             if (scene.CheckCollision(sweptArea, &mover)) {

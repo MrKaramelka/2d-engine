@@ -24,7 +24,14 @@ public:
     //взаимодействие с объектами
     virtual bool TryInteract(const GameObject&, SDL_Scancode) {return false;}
 
-    SDL_Rect GetCollider() const; //колизии 
+    SDL_Rect GetCollider() const; //колизии
+    
+    // Получение локального коллайдера
+    SDL_Rect GetLocalCollider() const;
+
+    // Получение коллайдера в указанной позиции
+    SDL_Rect GetColliderAt(const Vec2& worldPosition) const;
+    
     // с кем он имеет коллизии
     bool CanCollideWith(const GameObject& other) const;
 

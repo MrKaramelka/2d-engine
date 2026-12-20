@@ -125,6 +125,14 @@ std::unique_ptr<GameObject> EntityFactory::Create(const EntityConfig& config) {
         object->height = config.height;
     }
 
+    // Устанавливаем пользовательский коллайдер
+    if (config.collider.has_value()) {
+
+        object->AddComponent<Collider>(
+            config.collider.value()
+        );
+    }
+
     // Дополнительная настройка объекта
     if (config.configure) {
         config.configure(*object);

@@ -69,35 +69,15 @@ bool Scene::HasClearLine(const Vec2& from, const Vec2& to, const GameObject* ign
     return true;
 }
 
+// Обновление логики и компонентов игровых объектов
 void Scene::Update(float dt) {
-    for (auto& obj : objects) {
-        // если обект не подвижен, просто вызываем Update
-        obj->movementBlocked = false;
-        // вектор движения
-        float moveX = obj->velocity.x * dt;
-        float moveY = obj->velocity.y * dt;
-        // если не стоит проверяем на коллизии
-        if (moveX != 0.0f) {
-            float oldX = obj->position.x;
-            obj->position.x += moveX;
 
-            if (CheckCollision(obj.get())) {
-                obj->position.x = oldX;
-                obj->movementBlocked = true;
-            }
+    for (auto& object : objects) {
+
+        if (object) {
+
+            object->Update(dt);
         }
-        // если не стоит проверяем на коллизии
-        if (moveY != 0.0f) {
-            float oldY = obj->position.y;
-            obj->position.y += moveY;
-            
-            if (CheckCollision(obj.get())) {
-                obj->position.y = oldY;
-                obj->movementBlocked = true;
-            }
-        }
-        // остальная логика
-        obj->Update(dt); // передаем 0 тк позицию мы сдвинули выше
     }
 }
 
@@ -107,38 +87,8 @@ void Scene::Draw(Renderer* renderer, const Camera2D* camera) {
     }
 }
 
-bool Scene::TryInteract(const GameObject& actor, SDL_Scancode key) {
-    for (const auto& obj: objects) {
-        if (obj.get() != &actor && obj->TryInteract(actor, key)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 void Scene::Clear() {
     objects.clear();
-}
-
-bool Scene::TryCollectPickup(
-    const GameObject& collector,
-    const std::function<bool(const Pickup&)>& tryApply) {
-    const SDL_Rect collectorRect = collector.GetCollider();
-
-    for (auto it = objects.begin(); it != objects.end(); ++it) {
-        const auto* pickup = dynamic_cast<const Pickup*>(it->get());
-        if (!pickup) {
-            continue;
-        }
-
-        if (Physics::CheckAABB(collectorRect, pickup->GetCollider()) && tryApply(*pickup)) {
-            objects.erase(it);
-            return true;
-        }
-    }
-
-    return false;
 }
 
 void Scene::RemoveObject(const GameObject* object) {
@@ -213,4 +163,81 @@ GameObject* Scene::FindNearestVisibleObject(
         predicate,
         true
     );
+}
+
+void Scene::DrawColliders(Renderer* renderer, const Camera2D* camera) const {
+
+    if (!renderer) {
+        return;
+    }
+
+    for (const auto& object : objects) {
+
+        if (!object) {
+            continue;
+        }
+
+        SDL_Rect rect = object->GetCollider();
+
+        if (rect.w <= 0 || rect.h <= 0) {
+            continue;
+        }
+
+        if (camera) {
+            rect.x -= static_cast<int>(
+                camera->position.x
+            );
+
+            rect.y -= static_cast<int>(
+                camera->position.y
+            );
+        }
+
+        // Верхняя граница
+        renderer->DrawRect(
+            rect.x, rect.y,
+            rect.w, 1,
+            50, 255, 100
+        );
+
+        // Нижняя граница
+        renderer->DrawRect(
+            rect.x, rect.y + rect.h - 1,
+            rect.w, 1,
+            50, 255, 100
+        );
+
+        // Левая граница
+        renderer->DrawRect(
+            rect.x, rect.y,
+            1, rect.h,
+            50, 255, 100
+        );
+
+        // Правая граница
+        renderer->DrawRect(
+            rect.x + rect.w - 1, rect.y,
+            1, rect.h,
+            50, 255, 100
+        );
+    }
+}
+
+// Получение списка всех игровых объектов сцены
+std::vector<GameObject*> Scene::GetObjects() {
+
+    std::vector<GameObject*> result;
+
+    // Резервируем необходимое количество элементов
+    result.reserve(objects.size());
+
+    for (const auto& object : objects) {
+
+        if (object) {
+
+            result.push_back(object.get());
+        }
+    }
+
+    return result;
 }

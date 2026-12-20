@@ -4,6 +4,7 @@
 #include "Health.h"
 #include "Component.h"
 
+class EventManager;
 struct AttackConfig {
     int damage = 10;
     float range = 100.0f;
@@ -24,7 +25,7 @@ public:
         Update(dt);
     }
 
-    bool TryAttack(const GameObject& attacker, const GameObject& target, Health& targetHealth);
+bool TryAttack(const GameObject& attacker, GameObject& target, EventManager& events);
 
     bool TryBeginAttack(); // проверка возможности выполнения удара
 

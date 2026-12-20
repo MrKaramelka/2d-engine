@@ -2,6 +2,8 @@
 
 #include <string>
 #include <functional>
+#include <optional>
+#include "Collider.h"
 #include "Vec2.h"
 #include "Interactable.h"
 
@@ -51,4 +53,7 @@ struct EntityConfig {
 
     // Дополнительная настройка объекта позволяет присваивать произвольные компаненты
     std::function<void(GameObject&)> configure{};
+
+    // Дополнительные настройки коллайдера
+    std::optional<ColliderConfig> collider{};
 };

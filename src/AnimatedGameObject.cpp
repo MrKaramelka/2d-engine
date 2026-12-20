@@ -1,4 +1,5 @@
 #include "AnimatedGameObject.h"
+#include <cmath>
 
 AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int frameWidth, int frameHeight, int numFrames, float frameDuration) :
     GameObject(x, y, tex) {
@@ -55,7 +56,10 @@ AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int f
 
 void AnimatedGameObject::Update(float dt) {
     GameObject::Update(dt);
-
+}
+// Обновляет состояние анимаций объекта
+void AnimatedGameObject::UpdateAnimation(float dt) {
+    
     // Пользовательская анимация
     if (!automaticMovement) {
         animator.Update(dt);
@@ -153,3 +157,42 @@ void AnimatedGameObject::UseMovementAnimations() {
     automaticMovement = true;
     returnToMovement = false;
 }
+
+// Определяет направление относительно цели
+// и запускает соответствующую анимацию
+bool AnimatedGameObject::PlayDirectionalAnimation(const std::string& prefix, const GameObject* target, bool resumeMovement) {
+
+    // Используем последнее направление движения
+    std::string animationDirection = direction;
+
+    // Если есть цель, определяем направление на неё
+    if (target) {
+
+        float dx =
+            target->position.x + target->width / 2.0f -
+            (position.x + width / 2.0f);
+
+        float dy =
+            target->position.y + target->height / 2.0f -
+            (position.y + height / 2.0f);
+
+        // Определяем преобладающую ось
+        if (std::abs(dx) > std::abs(dy)) {
+
+            animationDirection =
+                dx > 0.0f ? "right" : "left";
+        }
+        else {
+
+            animationDirection =
+                dy > 0.0f ? "down" : "up";
+        }
+    }
+
+    // Формируем имя анимации и запускаем её
+    return PlayAnimation(
+        prefix + animationDirection,
+        resumeMovement
+    );
+}
+

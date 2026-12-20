@@ -95,6 +95,15 @@ add_executable(engine
     src/Animator.cpp
     src/EntityFactory.cpp
     src/FactionManager.cpp
+    src/DamageSystem.cpp
+    src/PlayerController.cpp
+    src/AISystem.cpp
+    src/CombatSystem.cpp
+    src/MovementSystem.cpp
+    src/InteractionSystem.cpp
+    src/TriggerSystem.cpp
+    src/HealthBarSystem.cpp
+    src/AnimationSystem.cpp
 )
 
 target_include_directories(engine PRIVATE include)
