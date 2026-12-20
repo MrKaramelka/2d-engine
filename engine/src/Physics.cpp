@@ -12,3 +12,20 @@ bool Physics::CheckAABB(const SDL_Rect& a, const SDL_Rect& b) {
 
     return true;
 }
+#include "GameObject.h"
+#include "Collider.h"
+#include <algorithm>
+bool Physics::IsCircle(const GameObject& object) {
+    auto* c=object.GetComponent<Collider>();return c&&c->GetConfig().shape==ColliderShape::Circle;
+}
+bool Physics::CheckColliders(SDL_Rect a,const GameObject* first,SDL_Rect b,const GameObject* second) {
+    if(a.w<=0||a.h<=0||b.w<=0||b.h<=0||!CheckAABB(a,b))return false;
+    bool ca=first&&IsCircle(*first),cb=second&&IsCircle(*second);
+    if(!ca&&!cb)return true;
+    if(!ca){std::swap(a,b);std::swap(ca,cb);}
+    float x=a.x+a.w/2.0f,y=a.y+a.h/2.0f,r=std::min(a.w,a.h)/2.0f;
+    float dx,dy;
+    if(cb){dx=x-b.x-b.w/2.0f;dy=y-b.y-b.h/2.0f;r+=std::min(b.w,b.h)/2.0f;}
+    else{dx=x-std::clamp(x,float(b.x),float(b.x+b.w));dy=y-std::clamp(y,float(b.y),float(b.y+b.h));}
+    return dx*dx+dy*dy<r*r;
+}

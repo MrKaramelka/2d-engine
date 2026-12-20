@@ -87,8 +87,8 @@ void ParticleSystem::Draw(
 
         // Переводим мировые координаты в экранные
         if (camera) {
-            x -= static_cast<int>(camera->position.x);
-            y -= static_cast<int>(camera->position.y);
+            auto r=camera->WorldToScreen(SDL_Rect{x,y,size,size});
+            x=r.x; y=r.y; size=std::max(1,r.w);
         }
 
         renderer->DrawRect(

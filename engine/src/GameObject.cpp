@@ -1,7 +1,12 @@
 #include "GameObject.h"
 #include "Collider.h"
+#include "ShapeRenderer.h"
+#include "SpriteRenderer.h"
+#include <atomic>
+#include <vector>
+namespace { std::atomic<std::uint64_t> nextObjectID{1}; }
 
-GameObject::GameObject(float x, float y, SDL_Texture* tex) {
+GameObject::GameObject(float x, float y, SDL_Texture* tex) : id(nextObjectID++) {
     position.x = x;
     position.y = y;
     texture = tex;
@@ -10,17 +15,19 @@ GameObject::GameObject(float x, float y, SDL_Texture* tex) {
 // Базовое обновление логики (простое движение)
 void GameObject::Update(float dt) {
     // Управление перемещением осуществляется в MovementSystem
-    for (auto& pair : components) {
-        pair.second->OnUpdate(*this, dt);
-    }
+    // Добавление компонента из OnUpdate не инвалидирует текущий обход.
+    std::vector<Component*> snapshot;
+    snapshot.reserve(components.size());
+    for(auto& pair:components)snapshot.push_back(pair.second.get());
+    for(auto* component:snapshot)component->OnUpdate(*this,dt);
 }
 
 // Базовая отрисовка
 void GameObject::Draw(Renderer* renderer, const Camera2D* camera) {
-    if (texture && renderer) {
-        // Кастуем float координаты в int для рендера
-        renderer->DrawTexture(texture, static_cast<int>(position.x), static_cast<int>(position.y), width, height, camera);
-    }
+    if(!renderer || !visible) return;
+    if(auto* shape=GetComponent<ShapeRenderer>()) shape->Draw(*this,*renderer,camera);
+    if(auto* sprite=GetComponent<SpriteRenderer>()) sprite->Draw(*this,*renderer,camera,texture);
+    else if(texture) SpriteRenderer{}.Draw(*this,*renderer,camera,texture);
 }
 
 SDL_Rect GameObject::GetCollider() const {

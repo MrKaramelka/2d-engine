@@ -1,0 +1,4 @@
+{
+  "first": { "prefab": "crate", "x": 20, "y": 30 },
+  "second": { "prefab": "coin", "x": 80, "y": 50 }
+}

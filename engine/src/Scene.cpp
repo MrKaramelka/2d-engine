@@ -1,9 +1,12 @@
 #include "Scene.h"
 #include "Physics.h"
+#include "Transform.h"
+#include "Collider.h"
 #include <algorithm>
 #include <cmath>
 
 GameObject* Scene::AddObject(std::unique_ptr<GameObject> obj) {
+    if (!obj) return nullptr;
     // std::move передает владение объектом внутрь массива (вектора) сцены
     objects.push_back(std::move(obj));
     // Возвращаем ссылку на добавленный объект (back() берет последний элемент)
@@ -15,6 +18,7 @@ bool Scene::CheckCollision(const GameObject* target) const {
 }
 
 bool Scene::CheckCollision(const SDL_Rect& area, const GameObject* ignored) const {
+    if(ignored)if(auto* c=ignored->GetComponent<Collider>();c&&c->GetConfig().isTrigger)return false;
     for (const auto& obj : objects) {
 
         if (!obj ||
@@ -24,6 +28,7 @@ bool Scene::CheckCollision(const SDL_Rect& area, const GameObject* ignored) cons
             continue;
         }
 
+        if(auto* c=obj->GetComponent<Collider>();c&&c->GetConfig().isTrigger)continue;
         // Проверяем совместимость групп коллизий
         if (ignored &&
             !ignored->CanCollideWith(*obj)) {
@@ -32,10 +37,7 @@ bool Scene::CheckCollision(const SDL_Rect& area, const GameObject* ignored) cons
         }
 
         // Проверяем пересечение коллайдеров
-        if (Physics::CheckAABB(
-            area,
-            obj->GetCollider()
-        )) {
+        if (Physics::CheckColliders(area,ignored,obj->GetCollider(),obj.get())) {
             return true;
         }
     }
@@ -50,6 +52,7 @@ bool Scene::HasClearLine(const Vec2& from, const Vec2& to, const GameObject* ign
             continue;
         }
 
+        if(auto* c=obj->GetComponent<Collider>();c&&c->GetConfig().isTrigger)continue;
         // Объекты одной группы не перекрывают видимость
         if (ignoredA && !ignoredA->CanCollideWith(*obj)) {
             continue;
@@ -72,26 +75,47 @@ bool Scene::HasClearLine(const Vec2& from, const Vec2& to, const GameObject* ign
 // Обновление логики и компонентов игровых объектов
 void Scene::Update(float dt) {
 
-    for (auto& object : objects) {
-
-        if (object) {
-
-            object->Update(dt);
+    if(updating) return;
+    updating=true;
+    auto snapshot=GetObjects();
+    try {
+        for(auto* object:snapshot) {
+            if(pendingClear)break;
+            if(std::find(pendingRemoval.begin(),pendingRemoval.end(),object->GetID())==pendingRemoval.end())
+                object->Update(dt);
         }
-    }
+    } catch(...) { updating=false; pendingClear=false; pendingRemoval.clear(); throw; }
+    updating=false;
+    if(pendingClear){pendingClear=false;Clear();}
+    else for(auto id:pendingRemoval)if(auto* object=FindByID(id))RemoveObject(object);
+    pendingRemoval.clear();
 }
 
 void Scene::Draw(Renderer* renderer, const Camera2D* camera) {
-    for (auto& obj : objects) {
-        obj->Draw(renderer, camera);
+    auto sorted=GetObjects();
+    std::stable_sort(sorted.begin(),sorted.end(),[&](const GameObject* a,const GameObject* b){
+        if(a->renderLayer!=b->renderLayer) return a->renderLayer<b->renderLayer;
+        return ySort && a->position.y+a->height < b->position.y+b->height;
+    });
+    for(auto* obj:sorted) {
+        if(!obj->visible) continue;
+        if(renderCulling && camera && !obj->HasComponent<Transform>()) {
+            auto r=camera->WorldToScreen(SDL_Rect{int(obj->position.x),int(obj->position.y),obj->width,obj->height});
+            if(r.x+r.w<=0||r.y+r.h<=0||r.x>=camera->viewportWidth||r.y>=camera->viewportHeight) continue;
+        }
+        obj->Draw(renderer,camera);
     }
 }
 
 void Scene::Clear() {
+    if(updating){pendingClear=true;return;}
     objects.clear();
+    pendingRemoval.clear();
 }
 
 void Scene::RemoveObject(const GameObject* object) {
+    if(!object)return;
+    if(updating){pendingRemoval.push_back(object->GetID());return;}
     auto it = std::find_if(objects.begin(), objects.end(), [object](const auto& obj) {
             return obj.get() == object;
         }
@@ -184,13 +208,7 @@ void Scene::DrawColliders(Renderer* renderer, const Camera2D* camera) const {
         }
 
         if (camera) {
-            rect.x -= static_cast<int>(
-                camera->position.x
-            );
-
-            rect.y -= static_cast<int>(
-                camera->position.y
-            );
+            rect=camera->WorldToScreen(rect);
         }
 
         // Верхняя граница
@@ -240,4 +258,8 @@ std::vector<GameObject*> Scene::GetObjects() {
     }
 
     return result;
+}
+GameObject* Scene::FindByID(std::uint64_t id) const {
+    for(auto& object:objects)if(object && object->GetID()==id)return object.get();
+    return nullptr;
 }

@@ -8,13 +8,18 @@
 #include <typeindex>
 #include <type_traits>
 #include <utility>
+#include <cstdint>
 
 class GameObject {
 private:
     // контейнер для всех компонентов обекта
     std::unordered_map<std::type_index,std::unique_ptr<Component>> components;
+    std::uint64_t id;
 public:
     GameObject(float x, float y, SDL_Texture* tex = nullptr);
+    std::uint64_t GetID() const { return id; }
+    GameObject(const GameObject&) = delete;
+    GameObject& operator=(const GameObject&) = delete;
 
     // virtual позволяет нам в будущем создавать классы-наследники (например, Player или Enemy), 
     // которые будут менять поведение этих функций
@@ -42,6 +47,9 @@ public:
     int width = 100;
     int height = 100;
 
+    // Сортировка и видимость не затрагивают физику объекта.
+    int renderLayer = 0;
+    bool visible = true;
     bool isSolid = false;
     bool movementBlocked = false;
     // Группа коллизий объекта

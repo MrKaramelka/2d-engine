@@ -106,16 +106,9 @@ void HealthBarSystem::DrawWorldBar(
         : object.width;
 
     // Переводим мировые координаты в экранные
-    int x =
-        static_cast<int>(object.position.x) -
-        static_cast<int>(camera.position.x);
-
-    int y =
-        static_cast<int>(object.position.y) -
-        static_cast<int>(camera.position.y);
-
-    // Центрируем полоску относительно объекта
-    x += (object.width - width) / 2;
+    auto point=camera.WorldToScreen(Vec2{object.position.x+object.width/2.0f,object.position.y});
+    int x=static_cast<int>(point.x)-width/2;
+    int y=static_cast<int>(point.y);
 
     // Применяем пользовательское смещение
     x += config.offsetX;

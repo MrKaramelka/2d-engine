@@ -15,7 +15,7 @@ bool TextureManager::Load(const std::string& id, const std::string& path) {
         return true;
     }
     // если нету текстуры
-    SDL_Texture* tex = renderer->LoadTexture(path);
+    SDL_Texture* tex = renderer ? renderer->LoadTexture(path) : nullptr;
     if (tex) {
         textures[id] = tex;
         return true;

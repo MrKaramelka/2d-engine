@@ -9,6 +9,15 @@ private:
 public:
     Renderer(SDL_Window* window);
     ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+    bool IsReady() const { return sdlRenderer != nullptr; }
+    void DrawLine(int x1,int y1,int x2,int y2,SDL_Color color);
+    void DrawOutline(SDL_Rect rect, SDL_Color color);
+    void DrawCircle(int x,int y,int radius,SDL_Color color,bool filled = false);
+    void DrawSprite(SDL_Texture* texture,const SDL_Rect* source,SDL_Rect destination,
+                    double angle = 0,SDL_RendererFlip flip = SDL_FLIP_NONE,
+                    SDL_Color tint = {255,255,255,255},const Camera2D* camera = nullptr);
 
     void Clear(); // Закрашивает экран фоновым цветом
     void Present(); // Выводит нарисованный кадр на экран

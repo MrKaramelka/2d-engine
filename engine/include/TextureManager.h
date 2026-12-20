@@ -13,6 +13,8 @@ public:
     TextureManager(Renderer* renderer);
 
     ~TextureManager();
+    TextureManager(const TextureManager&) = delete;
+    TextureManager& operator=(const TextureManager&) = delete;
 
     bool Load(const std::string& id, const std::string& path);
 

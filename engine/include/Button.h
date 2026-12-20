@@ -8,8 +8,9 @@ private:
     TextLabel label;
     bool pressedInside = false;
 public:
-    Button(Renderer& renderer, const SDL_Rect& bounds, const std::string& text) :
-        bounds(bounds), label(renderer, "assets/fonts/DejaVuSansMono.ttf", 20) {
+    Button(Renderer& renderer, const SDL_Rect& bounds, const std::string& text,
+        const char* fontPath = "assets/fonts/DejaVuSansMono.ttf", int fontSize = 20) :
+        bounds(bounds), label(renderer, fontPath, fontSize) {
             label.SetText(text);
     }
 

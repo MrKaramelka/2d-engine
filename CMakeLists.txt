@@ -71,6 +71,11 @@ FetchContent_MakeAvailable(SDL2_ttf)
 # Подключение модулей проекта
 #========================================
 
+option(ENGINE2D_BUILD_TESTS "Build engine automated tests" ON)
+if(ENGINE2D_BUILD_TESTS)
+    enable_testing()
+endif()
+
 # Подключаем каталог библиотеки движка
 add_subdirectory(engine)
 
@@ -86,4 +91,9 @@ if(ENGINE2D_BUILD_SANDBOX)
 
     add_subdirectory(sandbox)
 
+endif()
+# Доступ к примерам через тот же CMake (по умолчанию отключён).
+option(ENGINE2D_BUILD_EXAMPLES "Build independent examples" OFF)
+if(ENGINE2D_BUILD_EXAMPLES)
+    add_subdirectory(examples)
 endif()

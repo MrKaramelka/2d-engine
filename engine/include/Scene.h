@@ -9,12 +9,20 @@ class Scene {
 private:
     // Сцена ВЛАДЕЕТ объектами. При удалении сцены память очистится автоматически.
     std::vector<std::unique_ptr<GameObject>> objects;
+    bool ySort = false;
+    bool renderCulling = false;
+    bool updating = false;
+    bool pendingClear = false;
+    std::vector<std::uint64_t> pendingRemoval;
 public:
     // Добавляем объект в сцену и возвращаем обычный указатель на него, чтобы им управлять
     GameObject* AddObject(std::unique_ptr<GameObject> obj);
 
     void Update(float dt);
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr);
+    void SetYSort(bool enabled) { ySort=enabled; }
+    // Включать только для объектов, чья графика укладывается в их размеры.
+    void SetRenderCulling(bool enabled) { renderCulling=enabled; }
 
     void DrawColliders(Renderer* renderer, const Camera2D* camera = nullptr) const;
 
@@ -40,6 +48,7 @@ public:
 
     // Возвращает указатели на все игровые объекты сцены
     std::vector<GameObject*> GetObjects();
+    GameObject* FindByID(std::uint64_t id) const;
 
     //чтобы делать любые группы объектов (например группу объектов с инвентарем или с ХП)
     template<typename T>

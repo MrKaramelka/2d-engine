@@ -1,0 +1,17 @@
+{
+  "crate": {
+    "type": "static",
+    "width": 40,
+    "height": 32,
+    "solid": true,
+    "health": 50,
+    "inventory": true,
+    "collider": { "x": 2, "y": 2, "width": 36, "height": 28 }
+  },
+  "coin": {
+    "type": "pickup",
+    "pickupId": "coin",
+    "width": 16,
+    "height": 16
+  }
+}

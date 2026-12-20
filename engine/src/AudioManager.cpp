@@ -1,5 +1,7 @@
 #include "AudioManager.h"
 #include <iostream>
+#include <algorithm>
+#include <cmath>
 
 AudioManager::AudioManager() {
     ready = Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) == 0;
@@ -43,6 +45,7 @@ bool AudioManager::LoadSound(const std::string& id, const std::string& path) {
         return false;
     }
 
+    Mix_VolumeChunk(sound,soundVolume);
     sounds.emplace(id, sound);
     return true;
 }
@@ -67,7 +70,7 @@ bool AudioManager::PlayMusic(const std::string& path) {
         return false;
     }
 
-    Mix_VolumeMusic(MIX_MAX_VOLUME / 4);
+    Mix_VolumeMusic(musicVolume);
 
     if (Mix_PlayMusic(track, -1) != 0) {
         std::cerr << "Failed to play music: " << Mix_GetError() << '\n';
@@ -82,3 +85,20 @@ bool AudioManager::PlayMusic(const std::string& path) {
     music = track;
     return true;
 }
+void AudioManager::SetMusicVolume(float ratio) {
+    if(!std::isfinite(ratio))return;
+    musicVolume=int(std::clamp(ratio,0.0f,1.0f)*MIX_MAX_VOLUME);
+    if(ready)Mix_VolumeMusic(musicVolume);
+}
+void AudioManager::SetSoundVolume(float ratio) {
+    if(!std::isfinite(ratio))return;
+    soundVolume=int(std::clamp(ratio,0.0f,1.0f)*MIX_MAX_VOLUME);
+    if(ready)for(auto& entry:sounds)Mix_VolumeChunk(entry.second,soundVolume);
+}
+void AudioManager::StopMusic(){if(ready)Mix_HaltMusic();}
+void AudioManager::PauseMusic(){if(ready)Mix_PauseMusic();}
+void AudioManager::ResumeMusic(){if(ready)Mix_ResumeMusic();}
+int AudioManager::PlaySoundChannel(const std::string& id,int loops) const {
+    auto it=sounds.find(id);return ready&&it!=sounds.end()?Mix_PlayChannel(-1,it->second,loops):-1;
+}
+bool AudioManager::StopSoundChannel(int channel){return ready&&channel>=0&&Mix_HaltChannel(channel)==0;}

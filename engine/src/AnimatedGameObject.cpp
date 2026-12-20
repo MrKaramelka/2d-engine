@@ -1,5 +1,6 @@
 #include "AnimatedGameObject.h"
 #include <cmath>
+#include "SpriteRenderer.h"
 
 AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int frameWidth, int frameHeight, int numFrames, float frameDuration) :
     GameObject(x, y, tex) {
@@ -102,7 +103,7 @@ void AnimatedGameObject::Draw(
     Renderer* renderer,
     const Camera2D* camera
 ) {
-    if (!renderer) return;
+    if (!renderer || !visible) return;
 
     SDL_Texture* animationTexture =
         animator.GetCurrentTexture();
@@ -120,18 +121,9 @@ void AnimatedGameObject::Draw(
         return;
     }
 
-    renderer->DrawTexture(
-        animationTexture,
-        frame.x,
-        frame.y,
-        frame.w,
-        frame.h,
-        static_cast<int>(position.x),
-        static_cast<int>(position.y),
-        width,
-        height,
-        camera
-    );
+    if(auto* sprite=GetComponent<SpriteRenderer>())
+        sprite->Draw(*this,*renderer,camera,animationTexture,&frame);
+    else SpriteRenderer{}.Draw(*this,*renderer,camera,animationTexture,&frame);
 }
 
 Animator& AnimatedGameObject::GetAnimator() {

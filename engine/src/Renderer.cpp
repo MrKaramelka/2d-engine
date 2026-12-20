@@ -1,6 +1,7 @@
 #include "Renderer.h"
 #include <SDL_image.h>
 #include <iostream>
+#include <cmath>
 
 Renderer::Renderer(SDL_Window* window) {
 
@@ -10,6 +11,7 @@ Renderer::Renderer(SDL_Window* window) {
     // Флаг PRESENTVSYNC включает вертикальную синхронизацию (привязка к герцовке монитора)
     sdlRenderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
 
+    if (!sdlRenderer && window) sdlRenderer = SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if (!sdlRenderer) {
         std::cerr <<  "SDL_CreateRender Error: " << SDL_GetError() << "\n";
     }
@@ -62,32 +64,48 @@ SDL_Texture* Renderer::LoadTexture(const std::string& path) {
 void Renderer::DrawTexture(SDL_Texture* texture, int x, int y, int w, int h, const Camera2D* camera) {
     if (!texture) return; // если текстура пустая
 
-    int renderX = x;
-    int renderY = y;
-
-    if (camera) {
-        renderX -= static_cast<int>(camera->position.x);
-        renderY -= static_cast<int>(camera->position.y);
-    }
-
-    SDL_Rect dest = {renderX, renderY, w, h};
-    // SDL_RenderCopy копирует текстуру на экран в заданный прямоугольник
-    SDL_RenderCopy(sdlRenderer, texture, nullptr, &dest);
+    DrawSprite(texture,nullptr,{x,y,w,h},0,SDL_FLIP_NONE,{255,255,255,255},camera);
 }
 
 void Renderer::DrawTexture(SDL_Texture* texture, int srcX, int srcY, int srcW, int srcH, int destX, int destY, int destW, int destH, const Camera2D* camera) {
     if (!texture) return;
 
-    int renderX = destX;
-    int renderY = destY;
+    SDL_Rect srcRect{srcX,srcY,srcW,srcH};
+    DrawSprite(texture,&srcRect,{destX,destY,destW,destH},0,SDL_FLIP_NONE,{255,255,255,255},camera);
+}
 
-    if (camera) {
-        renderX -= static_cast<int>(camera->position.x);
-        renderY -= static_cast<int>(camera->position.y);
+
+void Renderer::DrawLine(int x1,int y1,int x2,int y2,SDL_Color c) {
+    SDL_SetRenderDrawColor(sdlRenderer,c.r,c.g,c.b,c.a);
+    SDL_RenderDrawLine(sdlRenderer,x1,y1,x2,y2);
+}
+void Renderer::DrawOutline(SDL_Rect rect,SDL_Color c) {
+    SDL_SetRenderDrawColor(sdlRenderer,c.r,c.g,c.b,c.a);
+    SDL_RenderDrawRect(sdlRenderer,&rect);
+}
+void Renderer::DrawCircle(int x,int y,int radius,SDL_Color color,bool filled) {
+    if(radius<0) return;
+    for(int row=-radius;row<=radius;++row) {
+        int dx=static_cast<int>(std::sqrt(double(radius)*radius-double(row)*row));
+        if(filled) DrawLine(x-dx,y+row,x+dx,y+row,color);
+        else { DrawLine(x-dx,y+row,x-dx,y+row,color); DrawLine(x+dx,y+row,x+dx,y+row,color); }
     }
-
-    SDL_Rect srcRect = {srcX, srcY, srcW, srcH}; //что вырезем из текстуры
-    SDL_Rect destRect = {renderX, renderY, destW, destH}; // Куда и какого размера рисуем
-
-    SDL_RenderCopy(sdlRenderer, texture, &srcRect, &destRect);
+    if(!filled) for(int col=-radius;col<=radius;++col) {
+        int dy=static_cast<int>(std::sqrt(double(radius)*radius-double(col)*col));
+        DrawLine(x+col,y-dy,x+col,y-dy,color); DrawLine(x+col,y+dy,x+col,y+dy,color);
+    }
+}
+void Renderer::DrawSprite(SDL_Texture* texture,const SDL_Rect* src,SDL_Rect dst,double angle,
+                          SDL_RendererFlip flip,SDL_Color tint,const Camera2D* camera) {
+    if(!texture || !sdlRenderer) return;
+    if(camera) dst=camera->WorldToScreen(dst);
+    if(dst.w<=0||dst.h<=0) return;
+    Uint8 r=255,g=255,b=255,a=255;
+    SDL_GetTextureColorMod(texture,&r,&g,&b);
+    SDL_GetTextureAlphaMod(texture,&a);
+    SDL_SetTextureColorMod(texture, r*tint.r/255, g*tint.g/255, b*tint.b/255);
+    SDL_SetTextureAlphaMod(texture,a*tint.a/255);
+    SDL_RenderCopyEx(sdlRenderer,texture,src,&dst,angle,nullptr,flip);
+    SDL_SetTextureColorMod(texture,r,g,b);
+    SDL_SetTextureAlphaMod(texture,a);
 }

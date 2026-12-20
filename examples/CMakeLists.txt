@@ -69,3 +69,33 @@ endif()
 enable_testing()
 add_test(NAME basic_demo_logic COMMAND basic_demo --self-test)
 
+
+# Ember Quest — независимая демонстрационная игра на Engine2D.
+add_executable(ember_quest
+    ember_quest/main.cpp
+    ember_quest/QuestApp.cpp
+    ember_quest/QuestScene.cpp
+    ember_quest/QuestWorld.cpp
+    ember_quest/QuestLevels.cpp
+    ember_quest/QuestCombat.cpp
+    ember_quest/QuestRender.cpp
+    ember_quest/QuestTests.cpp
+)
+if(WIN32)
+    target_link_libraries(ember_quest PRIVATE SDL2::SDL2main)
+endif()
+target_link_libraries(ember_quest PRIVATE Engine2D::Core)
+target_compile_features(ember_quest PRIVATE cxx_std_17)
+add_custom_command(TARGET ember_quest POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/ember_quest/assets" "$<TARGET_FILE_DIR:ember_quest>/ember_assets"
+)
+if(WIN32)
+    add_custom_command(TARGET ember_quest POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_RUNTIME_DLLS:ember_quest> $<TARGET_FILE_DIR:ember_quest>
+        COMMAND_EXPAND_LISTS
+    )
+endif()
+add_test(NAME ember_quest_campaign COMMAND ember_quest --self-test)
+set_tests_properties(ember_quest_campaign PROPERTIES TIMEOUT 120)
+

@@ -11,6 +11,8 @@ namespace CollisionLayer {
 }
 
 // Настройки коллайдера
+enum class ColliderShape { Box, Circle };
+
 struct ColliderConfig {
 
     // Смещение относительно позиции объекта
@@ -26,6 +28,8 @@ struct ColliderConfig {
 
     // Слои, с которыми разрешено столкновение
     std::uint32_t mask = CollisionLayer::All;
+    bool isTrigger = false;
+    ColliderShape shape = ColliderShape::Box;
 };
 
 class Collider : public Component {

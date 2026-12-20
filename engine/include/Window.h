@@ -14,6 +14,8 @@ private:
 public:
     Window (const std::string& title, int width, int height);
     ~Window();
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
 
     bool ProcessEvents(const std::function<void(const SDL_Event&)>& onEvent = {}); // Обработка ввода (крестик, Escape)
     void Tick(); // Обновление окна и подсчет времени

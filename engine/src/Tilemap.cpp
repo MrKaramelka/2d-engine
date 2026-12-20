@@ -7,6 +7,7 @@
 #include <cctype>
 #include <stdexcept>
 #include <utility>
+#include <cmath>
 
 Tilemap::Tilemap(int worldTileSize, SDL_Texture* tileset, int sourceTileWidth = 64, int sourceTileHeight = 64) : worldTileSize(worldTileSize), tileset(tileset), srcTileW(sourceTileWidth), srcTileH(sourceTileHeight) {
     if (tileset && srcTileW > 0) {
@@ -174,7 +175,7 @@ void Tilemap::ApplyBoundsToCamera(Camera2D& camera) const {
 
 
 void Tilemap::DrawGrid(const std::vector<std::vector<int>>& grid, Renderer* renderer, const Camera2D* camera) {
-    if (!renderer || cols == 0 || rows == 0) return;
+    if (!renderer || cols == 0 || rows == 0 || worldTileSize <= 0) return;
 
     int startCols = 0;
     int endCols = cols;
@@ -182,19 +183,14 @@ void Tilemap::DrawGrid(const std::vector<std::vector<int>>& grid, Renderer* rend
     int endRows = rows;
 
     if (camera) {
-        startCols = std::max(0, static_cast<int>(camera->position.x) / worldTileSize);
-        endCols = std::min(cols, static_cast<int>((camera->position.x + camera->viewportWidth) / worldTileSize) + 1);
-
-        startRows = std::max(0, static_cast<int>(camera->position.y) / worldTileSize);
-        endRows = std::min(rows, static_cast<int>((camera->position.y + camera->viewportHeight) / worldTileSize) + 1);
+        auto view=camera->ViewBounds();
+        startCols=std::max(0,int(std::floor(view.x/worldTileSize)));
+        endCols=std::min(cols,int(std::ceil((view.x+view.w)/worldTileSize)));
+        startRows=std::max(0,int(std::floor(view.y/worldTileSize)));
+        endRows=std::min(rows,int(std::ceil((view.y+view.h)/worldTileSize)));
     }
 
-    if (startCols >= endCols || startRows >= endRows) {
-        startCols = 0;
-        endCols = cols;
-        startRows = 0;
-        endRows = rows;
-    }
+    if (startCols >= endCols || startRows >= endRows) return;
 
     for (int r = startRows; r < endRows; ++r) {
         for (int c = startCols; c < endCols; ++c) {

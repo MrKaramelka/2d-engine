@@ -28,6 +28,9 @@ private:
     float boundMaxX = 0.0f;
     float boundMaxY = 0.0f;
 
+    float zoom = 1.0f;
+    float shakeRemaining = 0, shakeDuration = 0, shakeStrength = 0;
+    Vec2 shakeOffset;
     void ClampPosition(); // перемещение камеры относитьло игрового поля
 
 public:
@@ -49,6 +52,13 @@ public:
     void DisableBounds(); // включает и отключает свободное перемещение камеры
 
     void Update(float dt);
+    void SetZoom(float value);
+    float GetZoom() const { return zoom; }
+    void Shake(float strength, float seconds);
+    Vec2 WorldToScreen(Vec2 world) const;
+    Vec2 ScreenToWorld(Vec2 screen) const;
+    SDL_Rect WorldToScreen(SDL_Rect rect) const;
+    SDL_FRect ViewBounds() const;
 
     Vec2 position; // левый верхний угол камеры
     int viewportWidth;
