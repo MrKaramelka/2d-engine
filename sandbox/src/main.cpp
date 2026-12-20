@@ -36,6 +36,9 @@
 #include "TriggerSystem.h"
 #include "HealthBarSystem.h"
 #include "AnimationSystem.h"
+#include <filesystem>
+#include <system_error>
+#include <SDL_filesystem.h>
 #include <Camera2D.h>
 #include <iostream>
 #include <cmath>
@@ -47,6 +50,40 @@ int main(int argc, char* argv[]) {
     const int SCREEN_HEIGHT = 720;
 
     Window window("2D Engine - Egor", SCREEN_WIDTH, SCREEN_HEIGHT);
+
+    //==================================================================
+    // Получаем абсолютный путь к каталогу приложения
+    char* basePath = SDL_GetBasePath();
+
+    // Проверяем возможность определения каталога
+    if (!basePath) {
+
+        std::cerr << "Failed to get application path: "
+                << SDL_GetError() << '\n';
+
+        return 1;
+    }
+
+    // Устанавливаем рабочий каталог приложения
+    std::error_code pathError;
+
+    std::filesystem::current_path(
+        std::filesystem::u8path(basePath),
+        pathError
+    );
+
+    // Освобождаем память, выделенную SDL
+    SDL_free(basePath);
+
+    // Проверяем успешность изменения каталога
+    if (pathError) {
+
+        std::cerr << "Failed to set working directory: "
+                << pathError.message() << '\n';
+
+        return 1;
+    }
+    //==================================================================
 
     // Создаем рендерер и передаем ему сырое окно
     Renderer renderer(window.GetNativeWindow());

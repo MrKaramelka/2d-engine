@@ -67,69 +67,23 @@ set(SDL2TTF_HARFBUZZ OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(SDL2_ttf)
 
-#------------------------------------
-# Исполняемы файл
-#------------------------------------
+#========================================
+# Подключение модулей проекта
+#========================================
 
+# Подключаем каталог библиотеки движка
+add_subdirectory(engine)
 
-add_executable(engine
-    src/main.cpp
-    src/Window.cpp
-    src/Renderer.cpp
-    src/Input.cpp
-    src/GameObject.cpp
-    src/Scene.cpp
-    src/TextureManager.cpp
-    src/AnimatedGameObject.cpp
-    src/Physics.cpp
-    src/Camera2D.cpp
-    src/Tilemap.cpp
-    src/LevelManager.cpp
-    src/AudioManager.cpp
-    src/TextLabel.cpp
-    src/AIController.cpp
-    src/Pathfinder.cpp
-    src/Combat.cpp
-    src/TriggerZone.cpp
-    src/ParticleSystem.cpp
-    src/Animator.cpp
-    src/EntityFactory.cpp
-    src/FactionManager.cpp
-    src/DamageSystem.cpp
-    src/PlayerController.cpp
-    src/AISystem.cpp
-    src/CombatSystem.cpp
-    src/MovementSystem.cpp
-    src/InteractionSystem.cpp
-    src/TriggerSystem.cpp
-    src/HealthBarSystem.cpp
-    src/AnimationSystem.cpp
+# Возможность сборки демонстрационной игры
+option(
+    ENGINE2D_BUILD_SANDBOX
+    "Build demonstration application"
+    ON
 )
 
-target_include_directories(engine PRIVATE include)
+# Подключаем демонстрационную игру при необходимости
+if(ENGINE2D_BUILD_SANDBOX)
 
+    add_subdirectory(sandbox)
 
-if(WIN32)
-    target_link_libraries(engine PRIVATE SDL2::SDL2main)
 endif()
-
-target_link_libraries(engine PRIVATE 
-    SDL2::SDL2 
-    SDL2_image::SDL2_image
-    SDL2_mixer::SDL2_mixer  
-    SDL2_ttf::SDL2_ttf  
-)
-
-# Автоматически копируем все нужные .dll файлы рядом с нашим .exe после компиляции
-add_custom_command(TARGET engine POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        $<TARGET_RUNTIME_DLLS:engine>
-        $<TARGET_FILE_DIR:engine>
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_CURRENT_SOURCE_DIR}/levels
-        $<TARGET_FILE_DIR:engine>/levels
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_CURRENT_SOURCE_DIR}/assets
-        $<TARGET_FILE_DIR:engine>/assets
-    COMMAND_EXPAND_LISTS
-)
