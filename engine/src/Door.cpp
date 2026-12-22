@@ -1,12 +1,14 @@
 #include "Door.h"
 #include "Physics.h"
 
+// Создаёт дверь с исходными параметрами.
 Door::Door(float x, float y, SDL_Texture* texture) : GameObject(x, y, texture) {
     width = 128;
     height = 128;
     isSolid = true;
 }
 
+// Обрабатывает попытку взаимодействия с дверью.
 bool Door::TryInteract(const GameObject& actor) {
     if (!isSolid) {
         return false;
@@ -27,6 +29,7 @@ bool Door::TryInteract(const GameObject& actor) {
     return true;
 }
 
+// Отрисовывает дверь в её текущем состоянии.
 void Door::Draw(Renderer* renderer, const Camera2D* camera) {
     if (isSolid) {
         GameObject::Draw(renderer, camera);

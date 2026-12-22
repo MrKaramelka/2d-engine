@@ -17,11 +17,11 @@ struct AIConfig {
     std::vector<Vec2> patrolPoints;
 
     float patrolSpeed = 90.0f;
-    float chaseSpeed = 140.0f;
+    float chaseSpeed = 140.0f; //преследование
     float detectionRange = 240.0f;
     float stopDistance = 90.0f;  
     float loseRange = 480.0f;
-    float replanInterval = 0.25f;  
+    float replanInterval = 0.25f; //интервал пересроения маршрута
 };
 
 class AIController: public Component {

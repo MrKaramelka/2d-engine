@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
+// Обновляет время кадра и накопитель фиксированных шагов.
 void Time::Advance(float seconds) {
     realDelta = std::isfinite(seconds) ? std::max(0.0f, seconds) : 0.0f;
     realElapsed += realDelta;
@@ -17,16 +18,27 @@ void Time::Advance(float seconds) {
         frames = 0;
     }
 }
+
+// Проверяет наличие и расходует один фиксированный шаг.
 bool Time::ConsumeFixedStep() {
-    if (accumulator < fixedStep) return false;
+    if (accumulator < fixedStep)
+        return false;
     accumulator -= fixedStep;
     return true;
 }
+
+// Задаёт масштаб игрового времени.
 void Time::SetScale(float value) {
-    if (std::isfinite(value)) scale = std::clamp(value, 0.0f, 4.0f);
-    if (scale == 0) accumulator = 0;
-}
-void Time::SetFixedStep(float seconds) {
-    if (std::isfinite(seconds) && seconds >= 0.0001f) { fixedStep = seconds; accumulator = 0; }
+    if (std::isfinite(value))
+        scale = std::clamp(value, 0.0f, 4.0f);
+    if (scale == 0)
+        accumulator = 0;
 }
 
+// Настраивает длительность фиксированного шага.
+void Time::SetFixedStep(float seconds) {
+    if (std::isfinite(seconds) && seconds >= 0.0001f) {
+        fixedStep = seconds;
+        accumulator = 0;
+    }
+}

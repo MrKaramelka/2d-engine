@@ -11,7 +11,6 @@ class TitleScene : public GameScene {
     bool won;
 
   public:
-
     // Создает экран начала игры или победы в зависимости от флага victory.
     TitleScene(Campaign& c, bool victory = false) : campaign(c), won(victory) {
     }
@@ -47,6 +46,7 @@ class TitleScene : public GameScene {
             SDL_PushEvent(&e);
             return;
         }
+
         if (c.input.Pressed("start")) {
             Start(c);
         }
@@ -69,6 +69,7 @@ class TitleScene : public GameScene {
                 r.DrawTexture(atlas, id * 32, 0, 32, 32, x * 64, y * 64, 64, 64);
             }
         }
+
         Fill(r, {0, 0, W, H}, {17, 15, 28, 190});
         for (int x : {110, 1100}) {
             r.DrawTexture(Tex(c, "torch"), x, 150, 70, 108);
@@ -97,6 +98,7 @@ class TitleScene : public GameScene {
             labels.Draw(c, "intro", "Четыре земли. Четыре печати. Один дракон.", 280, 404, 21, 720);
             labels.Draw(c, "intro2", "Исследуй мир, собери экипировку и победи.", 280, 440, 18, 720);
         }
+
         labels.Draw(c, "keys", "ENTER — начать    ESC — выход", 285, 574, 19, 710);
     }
 };
@@ -106,7 +108,6 @@ class QuestApp : public Application {
     Campaign campaign;
 
   public:
-
     // Настраивает приложение, размеры окна и режим автоматического теста.
     explicit QuestApp(bool test) : Application({"Ember Quest | Engine2D", W, H, {}, !test}) {
         campaign.test = test;

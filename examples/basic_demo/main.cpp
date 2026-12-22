@@ -22,28 +22,30 @@ constexpr SDL_Color CYAN{77, 218, 234, 255};
 constexpr SDL_Color AMBER{249, 183, 77, 255};
 constexpr SDL_Color GREEN{103, 226, 151, 255};
 
+// Отрисовывает прямоугольник указанных размеров и цвета.
 void Fill(Renderer& renderer, SDL_Rect rect, SDL_Color color) {
-    renderer.DrawRect(rect.x, rect.y, rect.w, rect.h,
-                      color.r, color.g, color.b, color.a);
+    renderer.DrawRect(rect.x, rect.y, rect.w, rect.h, color.r, color.g, color.b, color.a);
 }
 
 // Игровой объект примера: собственная отрисовка без внешних текстур.
 class Panel : public GameObject {
-public:
+  public:
     SDL_Color color;
     bool visible = true;
     bool robot = false;
 
+    // Создаёт прямоугольный объект демонстрационной сцены.
     Panel(const SDL_Rect& area, SDL_Color tint, bool solid)
-        : GameObject(static_cast<float>(area.x), static_cast<float>(area.y)),
-          color(tint) {
+        : GameObject(static_cast<float>(area.x), static_cast<float>(area.y)), color(tint) {
         width = area.w;
         height = area.h;
         isSolid = solid;
     }
 
+    // Отрисовывает объект демонстрации.
     void Draw(Renderer* renderer, const Camera2D* camera = nullptr) override {
-        if (!visible || !renderer) return;
+        if (!visible || !renderer)
+            return;
 
         int x = static_cast<int>(position.x);
         int y = static_cast<int>(position.y);
@@ -66,18 +68,15 @@ public:
 
 // Вся логика конкретной игры находится здесь, а не в библиотеке движка.
 class DemoWorld {
-public:
+  public:
     Scene scene;
     PlayerController controller;
     MovementSystem movement;
     TriggerSystem triggers;
     ParticleSystem particles{300};
     ParticleEmitter emitter{ParticleEmitterConfig{GREEN}};
-    std::array<TriggerZone, 3> pads{
-        TriggerZone({94, 112, 62, 62}),
-        TriggerZone({486, 450, 62, 62}),
-        TriggerZone({730, 104, 62, 62})
-    };
+    std::array<TriggerZone, 3> pads{TriggerZone({94, 112, 62, 62}), TriggerZone({486, 450, 62, 62}),
+                                    TriggerZone({730, 104, 62, 62})};
     TriggerZone exitZone{{846, 278, 64, 64}};
 
     Panel* player = nullptr;
@@ -86,6 +85,7 @@ public:
     bool won = false;
     bool debug = false;
 
+    // Создаёт игровой мир лаборатории и регистрирует триггеры.
     DemoWorld() {
         // Внешние границы и внутренние стены лаборатории.
         AddPanel({32, 64, 896, 16}, WALL, true);
@@ -105,7 +105,8 @@ public:
         // Используем универсальные триггеры движка для активации площадок.
         for (std::size_t i = 0; i < pads.size(); ++i) {
             triggers.RegisterZone(pads[i], -1, [this, i](GameObject&) {
-                if (active[i]) return;
+                if (active[i])
+                    return;
                 active[i] = true;
                 const auto& r = pads[i].GetArea();
                 emitter.Emit(particles, {r.x + r.w / 2.0f, r.y + r.h / 2.0f}, 32);
@@ -118,13 +119,15 @@ public:
         }
 
         triggers.RegisterZone(exitZone, -1, [this](GameObject&) {
-            if (Count() != pads.size()) return;
+            if (Count() != pads.size())
+                return;
             won = true;
             const auto& r = exitZone.GetArea();
             emitter.Emit(particles, {r.x + r.w / 2.0f, r.y + r.h / 2.0f}, 90);
         });
     }
 
+    // Возвращает число активированных площадок.
     std::size_t Count() const {
         return static_cast<std::size_t>(std::count(active.begin(), active.end(), true));
     }
@@ -152,6 +155,7 @@ public:
         } else {
             player->velocity = {};
         }
+
         particles.Update(dt);
     }
 
@@ -172,11 +176,11 @@ public:
                  active[i] ? GREEN : SDL_Color{62, 75, 91, 255});
         }
 
-        DrawPad(renderer, exitZone.GetArea(),
-                Count() == pads.size() ? GREEN : WALL);
+        DrawPad(renderer, exitZone.GetArea(), Count() == pads.size() ? GREEN : WALL);
 
         scene.Draw(&renderer);
-        if (debug) scene.DrawColliders(&renderer);
+        if (debug)
+            scene.DrawColliders(&renderer);
         particles.Draw(&renderer);
 
         // Индикатор завершения появляется после достижения выхода.
@@ -185,10 +189,12 @@ public:
             Fill(renderer, {462, 24, 8, 14}, {20, 31, 44, 255});
             Fill(renderer, {470, 32, 20, 6}, {20, 31, 44, 255});
         }
+
         renderer.Present();
     }
 
-private:
+  private:
+    // Создаёт панель и добавляет её на сцену.
     Panel* AddPanel(SDL_Rect area, SDL_Color color, bool solid) {
         auto object = std::make_unique<Panel>(area, color, solid);
         Panel* result = object.get();
@@ -196,6 +202,7 @@ private:
         return result;
     }
 
+    // Рисует площадку с несколькими вложенными рамками.
     static void DrawPad(Renderer& renderer, SDL_Rect r, SDL_Color color) {
         Fill(renderer, r, color);
         Fill(renderer, {r.x + 3, r.y + 3, r.w - 6, r.h - 6}, {25, 38, 49, 255});
@@ -216,8 +223,7 @@ int SelfTest() {
     world.player->position = {209, 200};
     world.player->velocity = {200, 0};
     world.movement.Update(world.scene, 0.02f);
-    ok &= check(world.player->movementBlocked && world.player->position.x == 209,
-                "wall blocks movement");
+    ok &= check(world.player->movementBlocked && world.player->position.x == 209, "wall blocks movement");
 
     world.player->velocity = {-200, 0};
     world.movement.Update(world.scene, 0.02f);
@@ -235,6 +241,7 @@ int SelfTest() {
         world.triggers.UpdateZones(*world.player, 0);
         world.triggers.UpdateZones(*world.player, 0);
     }
+
     ok &= check(world.Count() == 3 && !world.gate->isSolid && !world.gate->visible,
                 "three triggers open the gate");
     ok &= check(world.particles.GetCount() == 96, "each checkpoint emits particles once");
@@ -244,30 +251,27 @@ int SelfTest() {
     ok &= check(world.won, "exit completes the level");
 
     world.Reset();
-    ok &= check(!world.won && world.Count() == 0 && world.gate->isSolid &&
-                world.particles.GetCount() == 0, "restart restores initial state");
+    ok &= check(!world.won && world.Count() == 0 && world.gate->isSolid && world.particles.GetCount() == 0,
+                "restart restores initial state");
     // Проверяем проходимость карты реальным перемещением, без телепортации.
     auto walkTo = [&](int x, int y) {
         while (world.player->position.x != x || world.player->position.y != y) {
             const float dx = static_cast<float>(x) - world.player->position.x;
             const float dy = static_cast<float>(y) - world.player->position.y;
-            world.player->velocity = dx != 0.0f
-                ? Vec2{std::clamp(dx, -4.0f, 4.0f) * 32.0f, 0.0f}
-                : Vec2{0.0f, std::clamp(dy, -4.0f, 4.0f) * 32.0f};
+            world.player->velocity = dx != 0.0f ? Vec2{std::clamp(dx, -4.0f, 4.0f) * 32.0f, 0.0f}
+                                                : Vec2{0.0f, std::clamp(dy, -4.0f, 4.0f) * 32.0f};
             world.movement.Update(world.scene, 1.0f / 32.0f);
-            if (world.player->movementBlocked) return false;
+            if (world.player->movementBlocked)
+                return false;
             world.triggers.UpdateZones(*world.player, 0);
         }
+
         world.player->velocity = {};
         return true;
     };
-    const bool route =
-        walkTo(104, 124) && walkTo(104, 460) &&
-        walkTo(300, 460) && walkTo(300, 150) &&
-        walkTo(464, 150) && walkTo(464, 464) &&
-        walkTo(500, 464) && walkTo(660, 464) &&
-        walkTo(660, 120) && walkTo(742, 120) &&
-        walkTo(742, 294) && walkTo(860, 294);
+    const bool route = walkTo(104, 124) && walkTo(104, 460) && walkTo(300, 460) && walkTo(300, 150) &&
+                       walkTo(464, 150) && walkTo(464, 464) && walkTo(500, 464) && walkTo(660, 464) &&
+                       walkTo(660, 120) && walkTo(742, 120) && walkTo(742, 294) && walkTo(860, 294);
     ok &= check(route && world.won, "complete maze is reachable by movement");
 
     return ok ? 0 : 1;
@@ -275,33 +279,36 @@ int SelfTest() {
 
 } // namespace
 
+// Запускает приложение и возвращает код завершения.
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "--self-test") {
         return SelfTest();
     }
 
     Window window("Circuit Lab - Engine2D", WIDTH, HEIGHT);
-    if (!window.IsRunning()) return 1;
+    if (!window.IsRunning())
+        return 1;
     Renderer renderer(window.GetNativeWindow());
     DemoWorld world;
 
     std::string previousTitle;
     while (window.IsRunning()) {
         world.controller.BeginFrame();
-        if (!window.ProcessEvents([&](const SDL_Event& event) {
-                world.controller.HandleEvent(event);
-            })) break;
+        if (!window.ProcessEvents([&](const SDL_Event& event) { world.controller.HandleEvent(event); }))
+            break;
 
-        if (world.controller.IsKeyPressed(SDL_SCANCODE_R)) world.Reset();
-        if (world.controller.IsKeyPressed(SDL_SCANCODE_F1)) world.debug = !world.debug;
+        if (world.controller.IsKeyPressed(SDL_SCANCODE_R))
+            world.Reset();
+        if (world.controller.IsKeyPressed(SDL_SCANCODE_F1))
+            world.debug = !world.debug;
 
         // Ограничиваем dt, чтобы задержки кадра не приводили к прыжкам через стены.
         world.Update(std::min(window.GetDeltaTime(), 0.05f));
 
-        const std::string title = world.won
-            ? "Circuit Lab | COMPLETE! | R: restart | Esc: quit"
-            : "Circuit Lab | Activate " + std::to_string(world.Count()) +
-              "/3 pads, then reach exit | WASD/arrows | R: reset | F1: colliders";
+        const std::string title =
+            world.won ? "Circuit Lab | COMPLETE! | R: restart | Esc: quit"
+                      : "Circuit Lab | Activate " + std::to_string(world.Count()) +
+                            "/3 pads, then reach exit | WASD/arrows | R: reset | F1: colliders";
         if (title != previousTitle) {
             SDL_SetWindowTitle(window.GetNativeWindow(), title.c_str());
             previousTitle = title;
@@ -310,6 +317,6 @@ int main(int argc, char** argv) {
         world.Draw(renderer);
         window.Tick();
     }
+
     return 0;
 }
-

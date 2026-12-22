@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+// Инициализирует аудиоподсистему SDL_mixer.
 AudioManager::AudioManager() {
     ready = Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) == 0;
 
@@ -11,6 +12,7 @@ AudioManager::AudioManager() {
     }
 }
 
+// Освобождает звуки, музыку и аудиоподсистему.
 AudioManager::~AudioManager() {
     if (!ready) {
         return;
@@ -30,6 +32,7 @@ AudioManager::~AudioManager() {
     Mix_CloseAudio();
 }
 
+// Загружает звуковой эффект и сохраняет его по ключу.
 bool AudioManager::LoadSound(const std::string& id, const std::string& path) {
     if (!ready) {
         return false;
@@ -45,11 +48,12 @@ bool AudioManager::LoadSound(const std::string& id, const std::string& path) {
         return false;
     }
 
-    Mix_VolumeChunk(sound,soundVolume);
+    Mix_VolumeChunk(sound, soundVolume);
     sounds.emplace(id, sound);
     return true;
 }
 
+// Воспроизводит зарегистрированный звуковой эффект.
 bool AudioManager::PlaySound(const std::string& id) const {
     auto sound = sounds.find(id);
     if (sound == sounds.end()) {
@@ -59,6 +63,7 @@ bool AudioManager::PlaySound(const std::string& id) const {
     return Mix_PlayChannel(-1, sound->second, 0) >= 0;
 }
 
+// Загружает и запускает фоновую музыку.
 bool AudioManager::PlayMusic(const std::string& path) {
     if (!ready) {
         return false;
@@ -78,27 +83,58 @@ bool AudioManager::PlayMusic(const std::string& path) {
         return false;
     }
 
-    if(music) {
+    if (music) {
         Mix_FreeMusic(music);
     }
 
     music = track;
     return true;
 }
+
+// Устанавливает громкость музыки.
 void AudioManager::SetMusicVolume(float ratio) {
-    if(!std::isfinite(ratio))return;
-    musicVolume=int(std::clamp(ratio,0.0f,1.0f)*MIX_MAX_VOLUME);
-    if(ready)Mix_VolumeMusic(musicVolume);
+    if (!std::isfinite(ratio))
+        return;
+    musicVolume = int(std::clamp(ratio, 0.0f, 1.0f) * MIX_MAX_VOLUME);
+    if (ready)
+        Mix_VolumeMusic(musicVolume);
 }
+
+// Устанавливает громкость звуковых эффектов.
 void AudioManager::SetSoundVolume(float ratio) {
-    if(!std::isfinite(ratio))return;
-    soundVolume=int(std::clamp(ratio,0.0f,1.0f)*MIX_MAX_VOLUME);
-    if(ready)for(auto& entry:sounds)Mix_VolumeChunk(entry.second,soundVolume);
+    if (!std::isfinite(ratio))
+        return;
+    soundVolume = int(std::clamp(ratio, 0.0f, 1.0f) * MIX_MAX_VOLUME);
+    if (ready)
+        for (auto& entry : sounds)
+            Mix_VolumeChunk(entry.second, soundVolume);
 }
-void AudioManager::StopMusic(){if(ready)Mix_HaltMusic();}
-void AudioManager::PauseMusic(){if(ready)Mix_PauseMusic();}
-void AudioManager::ResumeMusic(){if(ready)Mix_ResumeMusic();}
-int AudioManager::PlaySoundChannel(const std::string& id,int loops) const {
-    auto it=sounds.find(id);return ready&&it!=sounds.end()?Mix_PlayChannel(-1,it->second,loops):-1;
+
+// Останавливает фоновую музыку.
+void AudioManager::StopMusic() {
+    if (ready)
+        Mix_HaltMusic();
 }
-bool AudioManager::StopSoundChannel(int channel){return ready&&channel>=0&&Mix_HaltChannel(channel)==0;}
+
+// Приостанавливает музыку.
+void AudioManager::PauseMusic() {
+    if (ready)
+        Mix_PauseMusic();
+}
+
+// Продолжает воспроизведение музыки.
+void AudioManager::ResumeMusic() {
+    if (ready)
+        Mix_ResumeMusic();
+}
+
+// Воспроизводит эффект и возвращает номер канала.
+int AudioManager::PlaySoundChannel(const std::string& id, int loops) const {
+    auto it = sounds.find(id);
+    return ready && it != sounds.end() ? Mix_PlayChannel(-1, it->second, loops) : -1;
+}
+
+// Останавливает указанный звуковой канал.
+bool AudioManager::StopSoundChannel(int channel) {
+    return ready && channel >= 0 && Mix_HaltChannel(channel) == 0;
+}

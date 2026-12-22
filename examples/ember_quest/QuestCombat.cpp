@@ -37,6 +37,7 @@ void QuestScene::RegisterItems(EngineContext& c) {
             } else {
                 CurrentProgress().coins += 3;
             }
+
             return true;
         });
 
@@ -48,6 +49,7 @@ void QuestScene::RegisterItems(EngineContext& c) {
             } else {
                 CurrentProgress().coins += 3;
             }
+
             return true;
         });
     }

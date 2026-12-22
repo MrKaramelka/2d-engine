@@ -2,18 +2,13 @@
 #include "GameEvents.h"
 #include "Health.h"
 
-int DamageSystem::ApplyDamage(
-    GameObject& target,
-    int amount,
-    EventManager& events
-) {
+// Наносит урон сущности и отправляет события изменения здоровья.
+int DamageSystem::ApplyDamage(GameObject& target, int amount, EventManager& events) {
 
     auto* health = target.GetComponent<Health>();
 
     // Проверяем возможность нанесения урона
-    if (!health ||
-        health->IsDead() ||
-        amount <= 0) {
+    if (!health || health->IsDead() || amount <= 0) {
 
         return 0;
     }
@@ -33,18 +28,12 @@ int DamageSystem::ApplyDamage(
     }
 
     // Создаём событие получения урона
-    events.Emit(DamageEvent{
-        target,
-        appliedDamage,
-        currentHealth
-    });
+    events.Emit(DamageEvent{target, appliedDamage, currentHealth});
 
     // Создаём событие гибели сущности
     if (currentHealth == 0) {
 
-        events.Emit(EntityDiedEvent{
-            target
-        });
+        events.Emit(EntityDiedEvent{target});
     }
 
     return appliedDamage;

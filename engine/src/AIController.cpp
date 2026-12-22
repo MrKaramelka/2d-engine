@@ -3,21 +3,23 @@
 #include <algorithm>
 #include <cmath>
 
-AIController::AIController(const AIConfig& config) : config(config) {}
-
-Vec2 AIController::GetCenter(const GameObject& obj) {
-    return {
-        obj.position.x + obj.width / 2.0f,
-        obj.position.y + obj.height / 2.0f
-    };
+// Сохраняет настройки поведения сущности.
+AIController::AIController(const AIConfig& config) : config(config) {
 }
 
+// Вычисляет центр игрового объекта.
+Vec2 AIController::GetCenter(const GameObject& obj) {
+    return {obj.position.x + obj.width / 2.0f, obj.position.y + obj.height / 2.0f};
+}
+
+// Вычисляет евклидово расстояние между точками.
 float AIController::Distance(const Vec2& a, const Vec2& b) {
     return std::hypot(b.x - a.x, b.y - a.y);
 }
 
 // движение  целе
-void AIController::MoveTowards(GameObject& obj, const Vec2& destination, float speed, float dt, float stopDistance) {
+void AIController::MoveTowards(GameObject& obj, const Vec2& destination, float speed, float dt,
+                               float stopDistance) {
     Vec2 center = GetCenter(obj);
 
     float dx = destination.x - center.x;
@@ -30,16 +32,15 @@ void AIController::MoveTowards(GameObject& obj, const Vec2& destination, float s
 
     float moveSpeed = std::min(speed, (distance - stopDistance) / dt);
 
-    obj.velocity = {
-        dx / distance * moveSpeed,
-        dy / distance * moveSpeed
-    };
+    obj.velocity = {dx / distance * moveSpeed, dy / distance * moveSpeed};
 }
 
+// Возвращает текущее состояние ИИ.
 AIState AIController::GetState() const {
     return state;
 }
 
+// Сбрасывает состояние, маршрут и таймер пересчёта.
 void AIController::Reset() {
     patrolIndex = 0;
     state = AIState::Idle;
@@ -48,7 +49,9 @@ void AIController::Reset() {
     replanIn = 0.0f;
 }
 
-void AIController::Update(GameObject& obj, const GameObject* target, const Scene& scene, int worldWidth, int worldHeight, float dt) {
+// Выбирает преследование, патруль или ожидание.
+void AIController::Update(GameObject& obj, const GameObject* target, const Scene& scene, int worldWidth,
+                          int worldHeight, float dt) {
     obj.velocity = {};
 
     if (dt <= 0.0f) {
@@ -66,18 +69,16 @@ void AIController::Update(GameObject& obj, const GameObject* target, const Scene
         replanIn -= dt;
 
         if (replanIn <= 0.0f) {
-            chasePath = Pathfinder::FindPath(
-                scene, obj, *target, worldWidth, worldHeight, config.stopDistance
-            );
+            chasePath =
+                Pathfinder::FindPath(scene, obj, *target, worldWidth, worldHeight, config.stopDistance);
 
             nextWaypoint = 0;
             replanIn = config.replanInterval;
         }
 
-        while (nextWaypoint < chasePath.size() &&
-            Distance(center, chasePath[nextWaypoint]) <= 0.01f) {
-                ++nextWaypoint;
-            }
+        while (nextWaypoint < chasePath.size() && Distance(center, chasePath[nextWaypoint]) <= 0.01f) {
+            ++nextWaypoint;
+        }
 
         if (nextWaypoint < chasePath.size()) {
             MoveTowards(obj, chasePath[nextWaypoint], config.chaseSpeed, dt, 0.0f);
@@ -108,13 +109,11 @@ void AIController::Update(GameObject& obj, const GameObject* target, const Scene
     MoveTowards(obj, config.patrolPoints[patrolIndex], config.patrolSpeed, dt, 0.0f);
 }
 
+// Определяет радиус поиска в зависимости от состояния ИИ.
 float AIController::GetSearchRange() const {
 
     if (state == AIState::Chase) {
-        return std::max(
-            config.detectionRange,
-            config.loseRange
-        );
+        return std::max(config.detectionRange, config.loseRange);
     }
 
     return config.detectionRange;

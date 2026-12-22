@@ -31,6 +31,7 @@ void QuestScene::MakeWorld(EngineContext& c) {
     if (level != 3) {
         Loot(c, "seal", main.x, main.y);
     }
+
     Loot(c, "potion", main.x - 2, main.y + 1);
     Loot(c, "coin", main.x - 1, main.y - 2);
     Loot(c, "coin", main.x + 1, main.y - 2);
@@ -89,6 +90,7 @@ void QuestScene::BuildPlains(EngineContext& c) {
     for (Site site : {Site{5, 8}, {12, 12}, {27, 12}, {37, 7}, {6, 20}, {24, 26}, {45, 10}}) {
         Animal(c, site, "deer");
     }
+
     for (Site site : {Site{5, 6}, {10, 6}, {31, 8}, {7, 24}, {24, 28}, {43, 8}}) {
         Animal(c, site, "chicken");
     }
@@ -98,6 +100,7 @@ void QuestScene::BuildPlains(EngineContext& c) {
                                        Site{22, 22}, Site{15, 25}, Site{39, 24}}) {
         EnemyAt(c, "slime", pt.x, pt.y, 30, 8);
     }
+
     for (Site site : {Site{9, 8}, {28, 19}, {42, 9}, {6, 27}}) {
         EnemyAt(c, "slime", site.x, site.y, 30, 8);
     }
@@ -147,6 +150,7 @@ void QuestScene::BuildTown(EngineContext& c) {
                                         Site{42, 17}, Site{46, 14}}) {
         Villager(c, pt.x, pt.y, pt.x % 3 == 0);
     }
+
     for (Site site : {Site{8, 15}, {18, 14}, {30, 17}, {39, 14}, {43, 18}, {21, 19}}) {
         Villager(c, site.x, site.y);
     }
@@ -175,6 +179,7 @@ void QuestScene::BuildCastle(EngineContext& c) {
                               Site{43, 8}, Site{45, 14}, Site{25, 23}, Site{36, 24}}) {
         EnemyAt(c, "skeleton", pt.x, pt.y, 55, 14);
     }
+
     for (Site site : {Site{5, 12}, {14, 6}, {18, 9}, {23, 5}, {33, 8}, {45, 10}, {6, 26}, {29, 25}}) {
         EnemyAt(c, "skeleton", site.x, site.y, 55, 14);
     }
@@ -240,6 +245,7 @@ void QuestScene::BuildLair(EngineContext& c) {
                       {46, 19}}) {
         Decor(c, "bones", site, 48, 36);
     }
+
     for (Site site : {Site{3, 7}, {17, 4}, {26, 8}, {41, 5}, {47, 11}, {10, 19}, {30, 25}, {44, 30}}) {
         Decor(c, "rock", site, 46, 46, true, {7, 19, 32, 23});
     }
@@ -255,6 +261,7 @@ void QuestScene::BuildLair(EngineContext& c) {
     for (auto pt : std::array<Site, 4>{Site{19, 16}, Site{31, 16}, Site{36, 27}, Site{45, 28}}) {
         TrapAt(c, pt.x, pt.y, float(pt.x % 3) * .7f);
     }
+
     Loot(c, "potion", 27, 19);
     Loot(c, "potion", 40, 29);
 }

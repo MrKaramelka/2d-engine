@@ -22,6 +22,7 @@ GameObject* QuestScene::Prop(EngineContext& c, const std::string& tex, int x, in
         cc.height = collider.h;
         o->AddComponent<Collider>(cc);
     }
+
     return world.AddObject(std::move(o));
 }
 
@@ -70,6 +71,7 @@ void QuestScene::EnemyAt(EngineContext& c, const std::string& type, int x, int y
         hp *= 2;
         atk *= 2;
     }
+
     auto* o = Actor(c, type, x, y, boss ? 104 : 48);
     o->AddComponent<Health>(hp);
     o->AddComponent<Faction>("monster");
@@ -119,6 +121,7 @@ Interactable* QuestScene::Door(EngineContext& c, Site cell, bool main) {
             Notify("Заперто. Нужен золотой ключ.");
             return true;
         }
+
         door.isSolid = false;
         door.interactionEnabled = false;
         door.texture = Tex(c, "door_open");
@@ -166,6 +169,7 @@ void QuestScene::Walls() {
             while (x < COLS && blocked(x)) {
                 ++x;
             }
+
             auto wall = std::make_unique<GameObject>(float(start * T), float(y * T));
             wall->width = (x - start) * T;
             wall->height = T;
@@ -200,11 +204,13 @@ bool QuestScene::SpawnCellClear(Site cell, int size) {
         if (!dynamic_cast<AnimatedGameObject*>(object)) {
             continue;
         }
+
         SDL_Rect other{int(object->position.x), int(object->position.y), object->width, object->height};
         if (SDL_HasIntersection(&bounds, &other)) {
             return false;
         }
     }
+
     return true;
 }
 
@@ -217,6 +223,7 @@ Site QuestScene::FindSpawnCell(Site requested, int size) {
                 if (std::max(std::abs(dx), std::abs(dy)) != radius) {
                     continue;
                 }
+
                 Site candidate{requested.x + dx, requested.y + dy};
                 if (SpawnCellClear(candidate, size)) {
                     return candidate;
@@ -224,6 +231,7 @@ Site QuestScene::FindSpawnCell(Site requested, int size) {
             }
         }
     }
+
     throw std::runtime_error("No safe actor spawn near " + std::to_string(requested.x) + "," +
                              std::to_string(requested.y));
 }
@@ -245,6 +253,7 @@ std::vector<Vec2> QuestScene::PatrolPoints(const GameObject& actor, int distance
                 world.CheckCollision(actor.GetColliderAt(pos), &actor)) {
                 break;
             }
+
             safe = step;
         }
 
@@ -254,6 +263,7 @@ std::vector<Vec2> QuestScene::PatrolPoints(const GameObject& actor, int distance
             points.push_back(center);
         }
     }
+
     return points;
 }
 
@@ -265,6 +275,7 @@ void QuestScene::Decor(EngineContext& c, const std::string& texture, Site site, 
     if (tile == 7 || tile == 14 || tile == 10 + level) {
         return;
     }
+
     SDL_Rect bounds{int(center.x - width / 2.f), int(center.y - height / 2.f), width, height};
     if (world.CheckCollision(bounds, nullptr)) {
         return;
@@ -275,11 +286,13 @@ void QuestScene::Decor(EngineContext& c, const std::string& texture, Site site, 
         if (!dynamic_cast<Pickup*>(object) && !dynamic_cast<AnimatedGameObject*>(object)) {
             continue;
         }
+
         auto area = object->GetCollider();
         if (SDL_HasIntersection(&bounds, &area)) {
             return;
         }
     }
+
     Prop(c, texture, site.x, site.y, width, height, solid, solid ? 1 : 0, collider);
 }
 

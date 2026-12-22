@@ -44,6 +44,7 @@
 #include <cmath>
 #include <algorithm>
 
+// Запускает приложение и возвращает код завершения.
 int main(int argc, char* argv[]) {
 
     const int SCREEN_WIDTH = 1280;
@@ -58,8 +59,7 @@ int main(int argc, char* argv[]) {
     // Проверяем возможность определения каталога
     if (!basePath) {
 
-        std::cerr << "Failed to get application path: "
-                << SDL_GetError() << '\n';
+        std::cerr << "Failed to get application path: " << SDL_GetError() << '\n';
 
         return 1;
     }
@@ -67,10 +67,7 @@ int main(int argc, char* argv[]) {
     // Устанавливаем рабочий каталог приложения
     std::error_code pathError;
 
-    std::filesystem::current_path(
-        std::filesystem::u8path(basePath),
-        pathError
-    );
+    std::filesystem::current_path(std::filesystem::u8path(basePath), pathError);
 
     // Освобождаем память, выделенную SDL
     SDL_free(basePath);
@@ -78,8 +75,7 @@ int main(int argc, char* argv[]) {
     // Проверяем успешность изменения каталога
     if (pathError) {
 
-        std::cerr << "Failed to set working directory: "
-                << pathError.message() << '\n';
+        std::cerr << "Failed to set working directory: " << pathError.message() << '\n';
 
         return 1;
     }
@@ -93,7 +89,6 @@ int main(int argc, char* argv[]) {
     audio.LoadSound("level_transition", "assets/audio/level_transition.wav");
     audio.LoadSound("footstep", "assets/audio/footstep.wav");
     audio.LoadSound("collision", "assets/audio/collision.wav");
-
 
     //===============================Аудио=====================================
 
@@ -133,12 +128,8 @@ int main(int argc, char* argv[]) {
 
     TextLabel screenTitle(renderer, "assets/fonts/DejaVuSansMono.ttf", 32);
 
-    Button primaryButton(
-        renderer, SDL_Rect{menuX - 78, menuY - 10, 156, 42}, "Play"
-    );
-    Button quitButton(
-        renderer, SDL_Rect{menuX - 78, menuY + 46, 156, 42}, "Quit"
-    );
+    Button primaryButton(renderer, SDL_Rect{menuX - 78, menuY - 10, 156, 42}, "Play");
+    Button quitButton(renderer, SDL_Rect{menuX - 78, menuY + 46, 156, 42}, "Quit");
 
     //===================================================================
     //создаем пустую сцену
@@ -194,7 +185,8 @@ int main(int argc, char* argv[]) {
 
     //==================================================================
 
-    Tilemap tilemap(128, texManager.Get("tileset"), 14, 14); // размер тайла который будет отображаться на картинке
+    Tilemap tilemap(128, texManager.Get("tileset"), 14,
+                    14); // размер тайла который будет отображаться на картинке
 
     //=================================================================
     GameObject* player = nullptr; // сам игрок
@@ -208,96 +200,50 @@ int main(int argc, char* argv[]) {
     CombatSystem combatSystem;
 
     //==================события на урон===========================
-    events.Subscribe<DamageEvent>(
-        [&](const DamageEvent& event) {
+    events.Subscribe<DamageEvent>([&](const DamageEvent& event) {
+        Vec2 center{event.target.position.x + event.target.width / 2.0f,
 
-            Vec2 center{
-                event.target.position.x +
-                    event.target.width / 2.0f,
+                    event.target.position.y + event.target.height / 2.0f};
 
-                event.target.position.y +
-                    event.target.height / 2.0f
-            };
+        hitEmitter.Emit(particles, center, 15);
+    });
 
-            hitEmitter.Emit(
-                particles,
-                center,
-                15
-            );
-        }
-    );
-
-    events.Subscribe<DamageEvent>(
-        [](const DamageEvent& event) {
-
-            std::cout << "Damage: "
-                    << event.amount
-                    << " | HP: "
-                    << event.remainingHealth
-                    << '\n';
-        }
-    );
+    events.Subscribe<DamageEvent>([](const DamageEvent& event) {
+        std::cout << "Damage: " << event.amount << " | HP: " << event.remainingHealth << '\n';
+    });
     // Запуск анимации при успешном начале атаки
-    events.Subscribe<AttackStartedEvent>(
-        [&](const AttackStartedEvent& event) {
-
-            // Пока анимация атаки настроена только у игрока
-            if (&event.attacker != player) {
-                return;
-            }
-
-            // Запускаем направленную анимацию атаки
-            animationSystem.PlayDirectional(
-                event.attacker,
-                "attack_",
-                event.target,
-                true
-            );
+    events.Subscribe<AttackStartedEvent>([&](const AttackStartedEvent& event) {
+        // Пока анимация атаки настроена только у игрока
+        if (&event.attacker != player) {
+            return;
         }
-    );
+
+        // Запускаем направленную анимацию атаки
+        animationSystem.PlayDirectional(event.attacker, "attack_", event.target, true);
+    });
     //===================событие на гибель================================
-    events.Subscribe<EntityDiedEvent>(
-        [&](const EntityDiedEvent& event) {
+    events.Subscribe<EntityDiedEvent>([&](const EntityDiedEvent& event) {
+        // Игрок остаётся в сцене при проигрыше
+        if (&event.target != player) {
 
-            // Игрок остаётся в сцене при проигрыше
-            if (&event.target != player) {
-
-                combatSystem.QueueDefeated(
-                    event.target
-                );
-            }
+            combatSystem.QueueDefeated(event.target);
         }
-    );
+    });
     //==========================звук=======================
-    events.Subscribe<InteractionEvent>(
-        [&](const InteractionEvent& event) {
-
-            if (event.action == "door_open") {
-                audio.PlaySound("door_open");
-            }
+    events.Subscribe<InteractionEvent>([&](const InteractionEvent& event) {
+        if (event.action == "door_open") {
+            audio.PlaySound("door_open");
         }
-    );
+    });
     //=====================подбор предметов==========================
     events.Subscribe<PickupCollectedEvent>(
-        [](const PickupCollectedEvent& event) {
-
-            std::cout << "Picked up: "
-                    << event.id << '\n';
-        }
-    );
+        [](const PickupCollectedEvent& event) { std::cout << "Picked up: " << event.id << '\n'; });
     //===============переход между уровнями======================
-    events.Subscribe<LevelTransitionEvent>(
-        [&](const LevelTransitionEvent& event) {
+    events.Subscribe<LevelTransitionEvent>([&](const LevelTransitionEvent& event) {
+        transitionEmitter.Emit(particles, event.position, 60);
 
-            transitionEmitter.Emit(
-                particles,
-                event.position,
-                60
-            );
-
-            audio.PlaySound("level_transition");
-        }
-    );
+        audio.PlaySound("level_transition");
+    });
     //==========================================================
     //конфиги
     InteractionConfig doorConfig;
@@ -324,10 +270,7 @@ int main(int argc, char* argv[]) {
         obj.visible = obj.texture != nullptr;
         obj.interactionEnabled = false;
 
-        events.Emit(InteractionEvent{
-            obj,
-            "door_open"
-        });
+        events.Emit(InteractionEvent{obj, "door_open"});
 
         return true;
     };
@@ -349,7 +292,7 @@ int main(int argc, char* argv[]) {
         trapZone.SetEnabled(!trapZone.IsEnabled());
 
         std::cout << (trapZone.IsEnabled() ? "Trap enabled\n" : "Trap disabled");
-        
+
         return true;
     };
 
@@ -360,33 +303,18 @@ int main(int argc, char* argv[]) {
     FactionManager factionManager;
 
     // Игрок и монстры
-    factionManager.SetRelation(
-        "players",
-        "monsters",
-        FactionRelation::Hostile
-    );
+    factionManager.SetRelation("players", "monsters", FactionRelation::Hostile);
 
     // Охрана и монстры
-    factionManager.SetRelation(
-        "guards",
-        "monsters",
-        FactionRelation::Hostile
-    );
+    factionManager.SetRelation("guards", "monsters", FactionRelation::Hostile);
 
     // Игрок и охрана
-    factionManager.SetRelation(
-        "players",
-        "guards",
-        FactionRelation::Friendly
-    );
+    factionManager.SetRelation("players", "guards", FactionRelation::Friendly);
     //=========================указатель на NPC=============================
 
     AIConfig aiConfig;
 
-    aiConfig.patrolPoints = {
-        {420.0f, 520.0f},
-        {900.0f, 520.0f}
-    };
+    aiConfig.patrolPoints = {{420.0f, 520.0f}, {900.0f, 520.0f}};
 
     aiConfig.patrolSpeed = 90.0f;
     aiConfig.chaseSpeed = 140.0f;
@@ -394,7 +322,8 @@ int main(int argc, char* argv[]) {
     aiConfig.stopDistance = 90.0f;
     //===========================лямбда для бота===============================
 
-    auto makeZombieConfig = [](Vec2 position, const AIConfig& aiConfig, const std::string& faction = "monsters") {
+    auto makeZombieConfig = [](Vec2 position, const AIConfig& aiConfig,
+                               const std::string& faction = "monsters") {
         EntityConfig config;
 
         config.textureKey = "zombie_anim";
@@ -407,12 +336,7 @@ int main(int argc, char* argv[]) {
         config.width = 56;
         config.height = 56;
 
-        config.collider = ColliderConfig{
-            8,
-            32,
-            40,
-            24
-        };
+        config.collider = ColliderConfig{8, 32, 40, 24};
 
         config.collider->layer = 1u << 1;
 
@@ -424,40 +348,27 @@ int main(int argc, char* argv[]) {
 
         // Подключаем необходимые компоненты
         config.configure = [aiConfig, faction](GameObject& object) {
-
             object.AddComponent<Health>(60);
 
-            object.AddComponent<Combat>(
-                AttackConfig{10, 110.0f, 1.0f}
-            );
+            object.AddComponent<Combat>(AttackConfig{10, 110.0f, 1.0f});
 
             object.AddComponent<AIController>(aiConfig);
 
             object.AddComponent<Faction>(faction);
-
         };
 
         return config;
     };
     //====================создание ботов======================
-    EntityConfig zombie1 = makeZombieConfig(
-        {392.0f, 492.0f},
-        aiConfig
-    );
+    EntityConfig zombie1 = makeZombieConfig({392.0f, 492.0f}, aiConfig);
 
     AIConfig secondConfig = aiConfig;
 
-    secondConfig.patrolPoints = {
-        {788.0f, 548.0f},
-        {1000.0f, 548.0f}
-    };
+    secondConfig.patrolPoints = {{788.0f, 548.0f}, {1000.0f, 548.0f}};
 
     secondConfig.chaseSpeed = 160.0f;
 
-    EntityConfig zombie2 = makeZombieConfig(
-        {760.0f, 520.0f},
-        secondConfig, "guards"
-    );
+    EntityConfig zombie2 = makeZombieConfig({760.0f, 520.0f}, secondConfig, "guards");
     //========================ящик конфиг==================================
     EntityConfig boxConfig;
 
@@ -469,39 +380,34 @@ int main(int argc, char* argv[]) {
 
     boxConfig.isSolid = true;
 
-    boxConfig.configure = [](GameObject& object) {
-
-        object.AddComponent<Health>(50);
-    };
+    boxConfig.configure = [](GameObject& object) { object.AddComponent<Health>(50); };
     //======================================================================
 
-    levelManager.AddLevel({"levels/level1.csv", Vec2{150.0f, 150.0f}, 1, 10,
-        {
-            {"box", Vec2{500.0f, 300.0f}, true},
-            {"box", Vec2{1500.0f, 400.0f}, true},
-            {"medkit", Vec2{172.0f, 682.0f}, false, ObjectSpawnType::Pickup, "medkit"},
-            zombie1,
-            zombie2,
-            boxConfig
-        },
-        {{"levels/level1_foreground.csv", TileLayerType::Foreground}}
-    });
+    levelManager.AddLevel({"levels/level1.csv",
+                           Vec2{150.0f, 150.0f},
+                           1,
+                           10,
+                           {{"box", Vec2{500.0f, 300.0f}, true},
+                            {"box", Vec2{1500.0f, 400.0f}, true},
+                            {"medkit", Vec2{172.0f, 682.0f}, false, ObjectSpawnType::Pickup, "medkit"},
+                            zombie1,
+                            zombie2,
+                            boxConfig},
+                           {{"levels/level1_foreground.csv", TileLayerType::Foreground}}});
 
-    levelManager.AddLevel({"levels/level2.csv", Vec2{200.0f, 300.0f}, 1, 10,
-        {
-            {hasClosedDoorTexture ? "door_closed" : "box", Vec2{350.0f, 250.0f}, true, 
-                ObjectSpawnType::Interactable, "", doorConfig},
-            {"key", Vec2{212.0f, 450.0f}, false, 
-                ObjectSpawnType::Pickup, "key"},
-            {"coin", Vec2{520.0f, 310.0f}, false, 
-                ObjectSpawnType::Pickup, "coin"},
-            {"box", Vec2{540.0f, 160.0f}, false, 
-                ObjectSpawnType::Interactable, "", terminalConfig}
-        }
-    });
+    levelManager.AddLevel(
+        {"levels/level2.csv",
+         Vec2{200.0f, 300.0f},
+         1,
+         10,
+         {{hasClosedDoorTexture ? "door_closed" : "box", Vec2{350.0f, 250.0f}, true,
+           ObjectSpawnType::Interactable, "", doorConfig},
+          {"key", Vec2{212.0f, 450.0f}, false, ObjectSpawnType::Pickup, "key"},
+          {"coin", Vec2{520.0f, 310.0f}, false, ObjectSpawnType::Pickup, "coin"},
+          {"box", Vec2{540.0f, 160.0f}, false, ObjectSpawnType::Interactable, "", terminalConfig}}});
 
     // =====================указатель на игрока======================================
-    
+
     // параметры игрока
     constexpr int maxHealth = 100;
     constexpr int medkitHeal = 30;
@@ -535,8 +441,7 @@ int main(int argc, char* argv[]) {
 
         playerConfig.textureKey = "player_anim";
 
-        playerConfig.position =
-            levelManager.GetCurrentSpawnPoint();
+        playerConfig.position = levelManager.GetCurrentSpawnPoint();
 
         playerConfig.type = ObjectSpawnType::Animated;
 
@@ -549,22 +454,20 @@ int main(int argc, char* argv[]) {
         playerConfig.animation.frameDuration = 0.1f;
 
         playerConfig.collider = ColliderConfig{
-            9,     // offsetX
-            42,    // offsetY
-            40,    // width
-            28     // height
+            9,  // offsetX
+            42, // offsetY
+            40, // width
+            28  // height
         };
 
         playerConfig.collider->layer = 1u << 1;
 
         auto p = entityFactory.Create(playerConfig);
         //============добавляем компаненты===========================
-        auto& health = p->AddComponent<Health>(maxHealth); 
+        auto& health = p->AddComponent<Health>(maxHealth);
         health.TakeDamage(maxHealth - initialHealth); // чтобы при переход между уровнями сохранялось хп
 
-        p->AddComponent<Combat>(
-            AttackConfig{10, 110.0f, 1.0f}
-        );
+        p->AddComponent<Combat>(AttackConfig{10, 110.0f, 1.0f});
 
         p->AddComponent<Inventory>();
 
@@ -579,11 +482,7 @@ int main(int argc, char* argv[]) {
         attackAnimationConfig.loop = false;
 
         // Регистрируем анимации атаки игрока
-        animationSystem.AddDirectionalAnimations(
-            *p,
-            texManager.Get("player_attack"),
-            attackAnimationConfig
-        );
+        animationSystem.AddDirectionalAnimations(*p, texManager.Get("player_attack"), attackAnimationConfig);
         //========================================================
         player = scene.AddObject(std::move(p));
         camera.SetTarget(&player->position, player->width, player->height);
@@ -597,21 +496,15 @@ int main(int argc, char* argv[]) {
 
     //Лямбда функция для звука по перехода между уровнями
     auto goToNextLevel = [&]() {
-
         int savedHealth = player->GetComponent<Health>()->GetCurrent();
 
         if (levelManager.LoadNextLevel()) {
             spawnPlayer(savedHealth);
 
-            Vec2 center{
-                player->position.x + player->width / 2.0f,
-                player->position.y + player->height / 2.0f
-            };
+            Vec2 center{player->position.x + player->width / 2.0f,
+                        player->position.y + player->height / 2.0f};
 
-            events.Emit(LevelTransitionEvent{
-                levelManager.GetCurrentLevelIndex(),
-                center
-            });
+            events.Emit(LevelTransitionEvent{levelManager.GetCurrentLevelIndex(), center});
         }
     };
 
@@ -627,47 +520,26 @@ int main(int argc, char* argv[]) {
     // Регистрируем тайл выхода с текущего уровня
     triggerSystem.RegisterTileRule(
 
-        [&](const TileCell& cell) {
-
-            return cell.id ==
-                levelManager.GetCurrentExitTileID();
-        },
+        [&](const TileCell& cell) { return cell.id == levelManager.GetCurrentExitTileID(); },
 
         [&](GameObject&, const TileCell&) {
-
             // Запрашиваем переход после обработки триггеров
             tileRequestedNextLevel = true;
-        }
-    );
+        });
     // Регистрируем тайл шипов
-    triggerSystem.RegisterTileHandler(
-        SPIKE_TILE_ID,
+    triggerSystem.RegisterTileHandler(SPIKE_TILE_ID,
 
-        [&](GameObject& actor, const TileCell&) {
-
-            // Наносим урон сущности, наступившей на шипы
-            DamageSystem::ApplyDamage(
-                actor,
-                spikeDamaga,
-                events
-            );
-        }
-    );
+                                      [&](GameObject& actor, const TileCell&) {
+                                          // Наносим урон сущности, наступившей на шипы
+                                          DamageSystem::ApplyDamage(actor, spikeDamaga, events);
+                                      });
     // Регистрируем ловушку второго уровня
-    triggerSystem.RegisterZone(
-        trapZone,
-        1,
+    triggerSystem.RegisterZone(trapZone, 1,
 
-        [&](GameObject& actor) {
-
-            // Наносим урон при входе в активную ловушку
-            DamageSystem::ApplyDamage(
-                actor,
-                trapDamage,
-                events
-            );
-        }
-    );
+                               [&](GameObject& actor) {
+                                   // Наносим урон при входе в активную ловушку
+                                   DamageSystem::ApplyDamage(actor, trapDamage, events);
+                               });
     //=================Управление игроком=================
 
     PlayerControlConfig controlConfig;
@@ -690,24 +562,20 @@ int main(int argc, char* argv[]) {
     interactionSystem.RegisterInventoryItem("coin");
 
     // Регистрируем аптечку с пользовательским поведением
-    interactionSystem.RegisterPickupHandler(
-        "medkit",
+    interactionSystem.RegisterPickupHandler("medkit",
 
-        [medkitHeal](GameObject& collector, const Pickup&) {
+                                            [medkitHeal](GameObject& collector, const Pickup&) {
+                                                // Получаем компонент здоровья сущности
+                                                auto* health = collector.GetComponent<Health>();
 
-            // Получаем компонент здоровья сущности
-            auto* health =
-                collector.GetComponent<Health>();
+                                                // Если здоровья нет, подобрать аптечку нельзя
+                                                if (!health) {
+                                                    return false;
+                                                }
 
-            // Если здоровья нет, подобрать аптечку нельзя
-            if (!health) {
-                return false;
-            }
-
-            // Восстанавливаем здоровье
-            return health->Heal(medkitHeal);
-        }
-    );
+                                                // Восстанавливаем здоровье
+                                                return health->Heal(medkitHeal);
+                                            });
     //=================Отображение здоровья=================
 
     HealthBarSystem healthBarSystem;
@@ -742,29 +610,29 @@ int main(int argc, char* argv[]) {
 
         playerController.BeginFrame(); // очищает нажатие кнопок
 
-        if(!window.ProcessEvents([&](const SDL_Event& event) {
-            if (event.type == SDL_KEYDOWN && 
-                event.key.repeat == 0 &&
-                event.key.keysym.scancode == SDL_SCANCODE_P) {
+        if (!window.ProcessEvents([&](const SDL_Event& event) {
+                if (event.type == SDL_KEYDOWN && event.key.repeat == 0 &&
+                    event.key.keysym.scancode == SDL_SCANCODE_P) {
                     pauseRequested = true;
-            }
-            if (stateAtStart == GameState::Playing) {
+                }
 
-                playerController.HandleEvent(event);
+                if (stateAtStart == GameState::Playing) {
 
-                if (nextLevelButton.HandleEvent(event)) {
-                    nextLevelClicked = true;
+                    playerController.HandleEvent(event);
+
+                    if (nextLevelButton.HandleEvent(event)) {
+                        nextLevelClicked = true;
+                    }
+                } else {
+                    if (primaryButton.HandleEvent(event)) {
+                        primaryClicked = true;
+                    }
+
+                    if (quitButton.HandleEvent(event)) {
+                        quitClicked = true;
+                    }
                 }
-            }
-            else {
-                if (primaryButton.HandleEvent(event)) {
-                    primaryClicked = true;
-                }
-                if (quitButton.HandleEvent(event)) {
-                    quitClicked = true;
-                }
-            }
-        })) {
+            })) {
             break;
         }
 
@@ -774,18 +642,17 @@ int main(int argc, char* argv[]) {
 
         if (stateAtStart == GameState::Playing && pauseRequested) {
             gameStates.SetState(GameState::Pause);
-        }
-        else if (stateAtStart == GameState::Pause && (pauseRequested || primaryClicked)) {
+        } else if (stateAtStart == GameState::Pause && (pauseRequested || primaryClicked)) {
             gameStates.SetState(GameState::Playing);
-        }
-        else if (primaryClicked && (stateAtStart == GameState::Menu || stateAtStart == GameState::GameOver)) {
-            bool loaded = stateAtStart == GameState::Menu ? levelManager.LoadLevel(0) : levelManager.ReloadCurrentLevel();
-            
-            if (loaded) { 
+        } else if (primaryClicked &&
+                   (stateAtStart == GameState::Menu || stateAtStart == GameState::GameOver)) {
+            bool loaded = stateAtStart == GameState::Menu ? levelManager.LoadLevel(0)
+                                                          : levelManager.ReloadCurrentLevel();
+
+            if (loaded) {
                 spawnPlayer(maxHealth); // создаем игрока
                 gameStates.SetState(GameState::Playing);
-            }
-            else {
+            } else {
                 std::cerr << "Could not start level\n";
             }
         }
@@ -823,11 +690,7 @@ int main(int argc, char* argv[]) {
                 goToNextLevel();
             }
             // Обрабатываем взаимодействия игрока
-            interactionSystem.HandlePressedKeys(
-                scene,
-                *player,
-                playerController.GetPressedKeys()
-            );
+            interactionSystem.HandlePressedKeys(scene, *player, playerController.GetPressedKeys());
             //рестарт
             if (restartRequested && levelManager.ReloadCurrentLevel()) {
                 spawnPlayer(maxHealth);
@@ -839,9 +702,11 @@ int main(int argc, char* argv[]) {
             if (Input::IsKeyHeld(SDL_SCANCODE_1)) {
                 camera.SetMode(CameraMode::SmothFollow);
             }
+
             if (Input::IsKeyHeld(SDL_SCANCODE_2)) {
                 camera.SetMode(CameraMode::DirectFollow);
             }
+
             if (Input::IsKeyHeld(SDL_SCANCODE_3)) {
                 camera.LockAt(Vec2(500.f, 300.0f));
             }
@@ -850,18 +715,12 @@ int main(int argc, char* argv[]) {
             playerController.Update(*player);
             //==================сохраняем предыдущую позицию игрока========================
             // Сохраняем тайл до перемещения игрока
-            TileCell previousCell = triggerSystem.GetCell(tilemap,*player);
+            TileCell previousCell = triggerSystem.GetCell(tilemap, *player);
             Vec2 previousPosition = player->position;
 
             //=====Обновляем искусственный интеллект всех сущностей====
-            aiSystem.Update(
-                scene,
-                factionManager,
-                tilemap.GetWorldWidth(),
-                tilemap.GetWorldHeight(),
-                dt,
-                player
-            );
+            aiSystem.Update(scene, factionManager, tilemap.GetWorldWidth(), tilemap.GetWorldHeight(), dt,
+                            player);
             // Физическое перемещение всех объектов
             movementSystem.Update(scene, dt);
             // ==========обновление сцены=================
@@ -873,12 +732,13 @@ int main(int argc, char* argv[]) {
             particles.Update(dt);
 
             //==============Проверяем подбор игровых предметов===============
-            interactionSystem.TryCollectPickup(scene,*player,events);
+            interactionSystem.TryCollectPickup(scene, *player, events);
 
             //===========Аудио-коллизий===================
             if (player->movementBlocked && !wasMovementBlocked) {
                 audio.PlaySound("collision");
             }
+
             wasMovementBlocked = player->movementBlocked;
             //===============Аудио-ходьбы=======================
 
@@ -889,17 +749,12 @@ int main(int argc, char* argv[]) {
 
             if (distanceSinceDust >= dustSpacing) {
 
-                Vec2 feetPosition{
-                    player->position.x + player->width / 2.0f,
-                    player->position.y + player->height
-                };
+                Vec2 feetPosition{player->position.x + player->width / 2.0f,
+                                  player->position.y + player->height};
 
                 dustEmitter.Emit(particles, feetPosition, 5);
 
-                distanceSinceDust = std::fmod(
-                    distanceSinceDust,
-                    dustSpacing
-                );
+                distanceSinceDust = std::fmod(distanceSinceDust, dustSpacing);
             }
             //=============================================================
             distanceSinceFootstep += std::hypot(movedX, movedY);
@@ -913,23 +768,13 @@ int main(int argc, char* argv[]) {
             // Проверяем запрос атаки от контроллера игрока
             if (playerController.IsAttackRequested()) {
 
-                combatSystem.TryAttackNearest(
-                    *player,
-                    scene,
-                    factionManager,
-                    events
-                );
+                combatSystem.TryAttackNearest(*player, scene, factionManager, events);
             }
 
             //==================Атака NPC=======================
 
             // Обрабатываем атаки сущностей под управлением ИИ
-            combatSystem.UpdateAI(
-                scene,
-                factionManager,
-                events,
-                player
-            );
+            combatSystem.UpdateAI(scene, factionManager, events, player);
 
             //==================Удаление сущностей==============
 
@@ -945,20 +790,13 @@ int main(int argc, char* argv[]) {
             // Проверяем вход игрока в триггерные зоны
             if (!playerHealth.IsDead()) {
 
-                triggerSystem.UpdateZones(
-                    *player,
-                    levelManager.GetCurrentLevelIndex()
-                );
+                triggerSystem.UpdateZones(*player, levelManager.GetCurrentLevelIndex());
             }
 
             // Проверяем вход на интерактивный тайл
             if (!playerHealth.IsDead()) {
 
-                triggerSystem.UpdateTile(
-                    *player,
-                    tilemap,
-                    previousCell
-                );
+                triggerSystem.UpdateTile(*player, tilemap, previousCell);
             }
 
             // Проверяем состояние игрока после обработки триггеров
@@ -976,9 +814,8 @@ int main(int argc, char* argv[]) {
             // обновение позиции камеры
             camera.Update(dt);
         }
-        
 
-        // 3. Отрисовка графики 
+        // 3. Отрисовка графики
 
         const GameState drawState = gameStates.GetState();
 
@@ -998,18 +835,15 @@ int main(int argc, char* argv[]) {
             if (levelManager.GetCurrentLevelIndex() == 1) {
                 const SDL_Rect& area = trapZone.GetArea();
                 const bool trapEnabled = trapZone.IsEnabled();
-                SDL_Texture* trapTexture = texManager.Get(
-                    trapEnabled ? "trap_active" : "trap_inactive"
-                );
+                SDL_Texture* trapTexture = texManager.Get(trapEnabled ? "trap_active" : "trap_inactive");
 
                 if (trapTexture) {
                     renderer.DrawTexture(trapTexture, area.x, area.y, area.w, area.h, &camera);
                 } else {
                     const int x = area.x - static_cast<int>(camera.position.x);
                     const int y = area.y - static_cast<int>(camera.position.y);
-                    const SDL_Color color = trapEnabled
-                        ? SDL_Color{180, 54, 60, 255}
-                        : SDL_Color{48, 116, 88, 255};
+                    const SDL_Color color =
+                        trapEnabled ? SDL_Color{180, 54, 60, 255} : SDL_Color{48, 116, 88, 255};
 
                     renderer.DrawRect(x, y, area.w, area.h, color.r, color.g, color.b);
                 }
@@ -1036,46 +870,31 @@ int main(int argc, char* argv[]) {
             //=================Здоровье объектов=================
 
             // Отображаем здоровье сущностей в игровом мире
-            healthBarSystem.DrawWorld(
-                scene,
-                renderer,
-                camera,
-                player,
-                worldHealthBarConfig
-            );
+            healthBarSystem.DrawWorld(scene, renderer, camera, player, worldHealthBarConfig);
 
             // Отображаем здоровье игрока в интерфейсе
-            healthBarSystem.DrawScreen(
-                *player,
-                renderer,
-                12,
-                70,
-                playerHealthBarConfig
-            );
+            healthBarSystem.DrawScreen(*player, renderer, 12, 70, playerHealthBarConfig);
             //=============================================================
-            inventoryLabel.SetText(
-                "Keys: " + std::to_string(inventory.Count("key")) + 
-                " Coins: " + std::to_string(inventory.Count("coin"))
-            );
+            inventoryLabel.SetText("Keys: " + std::to_string(inventory.Count("key")) +
+                                   " Coins: " + std::to_string(inventory.Count("coin")));
 
             inventoryLabel.Draw(12, 92);
 
             nextLevelButton.Draw(renderer);
-        }
-        else {
+        } else {
             switch (drawState) {
-                case GameState::Menu:
-                    screenTitle.SetText("2D Engine");
-                    primaryButton.SetText("Play");
-                    break;
-                case GameState::Pause:
-                    screenTitle.SetText("Paused");
-                    primaryButton.SetText("Resume");
-                    break;
-                case GameState::GameOver:
-                    screenTitle.SetText("Game Over");
-                    primaryButton.SetText("Retry");
-                    break;
+            case GameState::Menu:
+                screenTitle.SetText("2D Engine");
+                primaryButton.SetText("Play");
+                break;
+            case GameState::Pause:
+                screenTitle.SetText("Paused");
+                primaryButton.SetText("Resume");
+                break;
+            case GameState::GameOver:
+                screenTitle.SetText("Game Over");
+                primaryButton.SetText("Retry");
+                break;
             }
 
             renderer.DrawRect(menuX - 180, menuY - 102, 360, 214, 30, 32, 54);

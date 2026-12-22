@@ -17,26 +17,22 @@ void InteractionSystem::RegisterPickupHandler(const std::string& id, PickupHandl
 // Регистрирует предмет, который добавляется в инвентарь
 void InteractionSystem::RegisterInventoryItem(const std::string& id) {
 
-    RegisterPickupHandler(
-        id,
+    RegisterPickupHandler(id,
 
-        [](GameObject& collector, const Pickup& pickup) {
+                          [](GameObject& collector, const Pickup& pickup) {
+                              // Получаем инвентарь сущности
+                              auto* inventory = collector.GetComponent<Inventory>();
 
-            // Получаем инвентарь сущности
-            auto* inventory =
-                collector.GetComponent<Inventory>();
+                              // Без инвентаря предмет подобрать нельзя
+                              if (!inventory) {
+                                  return false;
+                              }
 
-            // Без инвентаря предмет подобрать нельзя
-            if (!inventory) {
-                return false;
-            }
+                              // Добавляем предмет в инвентарь
+                              inventory->Add(pickup.GetId());
 
-            // Добавляем предмет в инвентарь
-            inventory->Add(pickup.GetId());
-
-            return true;
-        }
-    );
+                              return true;
+                          });
 }
 
 // Ищет объект, с которым сущность может взаимодействовать
@@ -60,11 +56,12 @@ bool InteractionSystem::TryInteract(Scene& scene, const GameObject& actor, SDL_S
 }
 
 // Проверяет взаимодействия для всех нажатых клавиш
-void InteractionSystem::HandlePressedKeys(Scene& scene, const GameObject& actor, const std::vector<SDL_Scancode>& keys) const {
+void InteractionSystem::HandlePressedKeys(Scene& scene, const GameObject& actor,
+                                          const std::vector<SDL_Scancode>& keys) const {
 
     for (SDL_Scancode key : keys) {
 
-        TryInteract(scene,actor,key);
+        TryInteract(scene, actor, key);
     }
 }
 
@@ -72,8 +69,7 @@ void InteractionSystem::HandlePressedKeys(Scene& scene, const GameObject& actor,
 bool InteractionSystem::TryCollectPickup(Scene& scene, GameObject& collector, EventManager& events) const {
 
     // Получаем коллайдер подбирающей сущности
-    SDL_Rect collectorRect =
-        collector.GetCollider();
+    SDL_Rect collectorRect = collector.GetCollider();
 
     // Перебираем объекты сцены
     for (GameObject* object : scene.GetObjects()) {
@@ -83,25 +79,19 @@ bool InteractionSystem::TryCollectPickup(Scene& scene, GameObject& collector, Ev
         }
 
         // Проверяем, является ли объект подбираемым предметом
-        const auto* pickup =
-            dynamic_cast<const Pickup*>(object);
+        const auto* pickup = dynamic_cast<const Pickup*>(object);
 
         if (!pickup) {
             continue;
         }
 
         // Проверяем пересечение коллайдеров
-        if (!Physics::CheckAABB(
-            collectorRect,
-            pickup->GetCollider()
-        )) {
+        if (!Physics::CheckAABB(collectorRect, pickup->GetCollider())) {
             continue;
         }
 
         // Ищем зарегистрированный обработчик предмета
-        auto it = pickupHandlers.find(
-            pickup->GetId()
-        );
+        auto it = pickupHandlers.find(pickup->GetId());
 
         // Если поведение предмета не зарегистрировано
         if (it == pickupHandlers.end() || !it->second) {
@@ -120,13 +110,10 @@ bool InteractionSystem::TryCollectPickup(Scene& scene, GameObject& collector, Ev
         scene.RemoveObject(object);
 
         // Сообщаем остальным системам о подборе
-        events.Emit(PickupCollectedEvent{
-            pickupId
-        });
+        events.Emit(PickupCollectedEvent{pickupId});
 
         return true;
     }
 
     return false;
 }
-

@@ -11,5 +11,6 @@ int main(int argc, char** argv) {
         SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
         SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
     }
+
     return RunQuest(test);
 }

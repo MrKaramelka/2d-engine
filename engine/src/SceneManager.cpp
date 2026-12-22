@@ -2,30 +2,52 @@
 #include "EngineContext.h"
 #include <utility>
 
-void GameScene::OnRender(EngineContext& context) { world.Draw(&context.renderer); }
+// Отрисовывает игровой мир текущей сцены.
+void GameScene::OnRender(EngineContext& context) {
+    world.Draw(&context.renderer);
+}
+
+// Регистрирует фабрику сцены по имени.
 bool SceneManager::Register(std::string name, Factory factory) {
-    if (name.empty() || !factory) return false;
+    if (name.empty() || !factory)
+        return false;
     return factories.emplace(std::move(name), std::move(factory)).second;
 }
+
+// Запоминает запрос на переключение сцены.
 bool SceneManager::Request(const std::string& name) {
-    if (!factories.count(name)) return false;
+    if (!factories.count(name))
+        return false;
     pending = name;
     return true;
 }
-bool SceneManager::Reload() { return Request(currentName); }
+
+// Запрашивает повторное создание текущей сцены.
+bool SceneManager::Reload() {
+    return Request(currentName);
+}
+
+// Выполняет отложенный переход между сценами.
 bool SceneManager::ApplyPending(EngineContext& context) {
-    if (pending.empty()) return false;
+    if (pending.empty())
+        return false;
     auto name = std::exchange(pending, {});
     auto next = factories.at(name)();
-    if (!next) return false;
-    if (current) current->OnExit(context);
+    if (!next)
+        return false;
+    if (current)
+        current->OnExit(context);
     current = std::move(next);
     currentName = std::move(name);
     current->OnEnter(context);
     return true;
 }
-void SceneManager::Shutdown(EngineContext& context) {
-    if (current) current->OnExit(context);
-    current.reset(); currentName.clear(); pending.clear();
-}
 
+// Завершает текущую сцену и освобождает её.
+void SceneManager::Shutdown(EngineContext& context) {
+    if (current)
+        current->OnExit(context);
+    current.reset();
+    currentName.clear();
+    pending.clear();
+}

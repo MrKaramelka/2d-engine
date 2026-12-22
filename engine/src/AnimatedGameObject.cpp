@@ -2,18 +2,15 @@
 #include <cmath>
 #include "SpriteRenderer.h"
 
-AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int frameWidth, int frameHeight, int numFrames, float frameDuration) :
-    GameObject(x, y, tex) {
+// Создаёт клипы ходьбы и ожидания по строкам спрайтшита.
+AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int frameWidth, int frameHeight,
+                                       int numFrames, float frameDuration)
+    : GameObject(x, y, tex) {
     // Размеры самого объекта на экране приравниваем к размеру одного кадра
     width = frameWidth;
     height = frameHeight;
 
-    const char* directions[] = {
-        "down",
-        "up",
-        "left",
-        "right"
-    };
+    const char* directions[] = {"down", "up", "left", "right"};
 
     for (int row = 0; row < 4; ++row) {
         AnimationClip walkClip;
@@ -23,44 +20,29 @@ AnimatedGameObject::AnimatedGameObject(float x, float y, SDL_Texture* tex, int f
 
         // Создаем кадры движения
         for (int col = 0; col < numFrames; ++col) {
-            walkClip.frames.push_back({
-                col * frameWidth,
-                row * frameHeight,
-                frameWidth,
-                frameHeight
-            });
+            walkClip.frames.push_back({col * frameWidth, row * frameHeight, frameWidth, frameHeight});
         }
 
-        animator.AddAnimation(
-            std::string("walk_") + directions[row],
-            walkClip
-        );
+        animator.AddAnimation(std::string("walk_") + directions[row], walkClip);
 
         // Создаем анимацию ожидания
         AnimationClip idleClip;
 
-        idleClip.frames.push_back({
-            0,
-            row * frameHeight,
-            frameWidth,
-            frameHeight
-        });
+        idleClip.frames.push_back({0, row * frameHeight, frameWidth, frameHeight});
 
-        animator.AddAnimation(
-            std::string("idle_") + directions[row],
-            idleClip
-        );
+        animator.AddAnimation(std::string("idle_") + directions[row], idleClip);
     }
 
     animator.Play("idle_down");
 }
 
+// Выполняет обычное обновление объекта и компонентов.
 void AnimatedGameObject::Update(float dt) {
     GameObject::Update(dt);
 }
 // Обновляет состояние анимаций объекта
 void AnimatedGameObject::UpdateAnimation(float dt) {
-    
+
     // Пользовательская анимация
     if (!automaticMovement) {
         animator.Update(dt);
@@ -72,47 +54,40 @@ void AnimatedGameObject::UpdateAnimation(float dt) {
         return;
     }
 
-    bool moving =
-        velocity.x != 0.0f ||
-        velocity.y != 0.0f;
+    bool moving = velocity.x != 0.0f || velocity.y != 0.0f;
 
     if (moving) {
         if (velocity.x > 0.0f) {
             direction = "right";
-        }
-        else if (velocity.x < 0.0f) {
+        } else if (velocity.x < 0.0f) {
             direction = "left";
-        }
-        else if (velocity.y > 0.0f) {
+        } else if (velocity.y > 0.0f) {
             direction = "down";
-        }
-        else if (velocity.y < 0.0f) {
+        } else if (velocity.y < 0.0f) {
             direction = "up";
         }
 
         animator.Play("walk_" + direction);
-    }
-    else {
+    } else {
         animator.Play("idle_" + direction);
     }
 
     animator.Update(dt);
 }
 
-void AnimatedGameObject::Draw(
-    Renderer* renderer,
-    const Camera2D* camera
-) {
-    if (!renderer || !visible) return;
+// Отрисовывает активный кадр через SpriteRenderer.
+void AnimatedGameObject::Draw(Renderer* renderer, const Camera2D* camera) {
+    if (!renderer || !visible)
+        return;
 
-    SDL_Texture* animationTexture =
-        animator.GetCurrentTexture();
+    SDL_Texture* animationTexture = animator.GetCurrentTexture();
 
     if (!animationTexture) {
         animationTexture = texture;
     }
 
-    if (!animationTexture) return;
+    if (!animationTexture)
+        return;
 
     SDL_Rect frame = animator.GetCurrentFrame();
 
@@ -121,30 +96,30 @@ void AnimatedGameObject::Draw(
         return;
     }
 
-    if(auto* sprite=GetComponent<SpriteRenderer>())
-        sprite->Draw(*this,*renderer,camera,animationTexture,&frame);
-    else SpriteRenderer{}.Draw(*this,*renderer,camera,animationTexture,&frame);
+    if (auto* sprite = GetComponent<SpriteRenderer>())
+        sprite->Draw(*this, *renderer, camera, animationTexture, &frame);
+    else
+        SpriteRenderer{}.Draw(*this, *renderer, camera, animationTexture, &frame);
 }
 
+// Возвращает ссылку на аниматор объекта.
 Animator& AnimatedGameObject::GetAnimator() {
     return animator;
 }
 
 //позволяет временно отключить автоматический выбор анимации движения
-bool AnimatedGameObject::PlayAnimation(
-    const std::string& name,
-    bool resumeMovement
-) {
+bool AnimatedGameObject::PlayAnimation(const std::string& name, bool resumeMovement) {
     if (!animator.Play(name, true)) {
         return false;
     }
 
     automaticMovement = false;
-    returnToMovement = resumeMovement;
+    returnToMovement = resumeMovement; // нужно ли возращаться к пердыдущей анимации
 
     return true;
 }
 
+// Возвращает автоматический выбор анимации движения.
 void AnimatedGameObject::UseMovementAnimations() {
     automaticMovement = true;
     returnToMovement = false;
@@ -152,7 +127,8 @@ void AnimatedGameObject::UseMovementAnimations() {
 
 // Определяет направление относительно цели
 // и запускает соответствующую анимацию
-bool AnimatedGameObject::PlayDirectionalAnimation(const std::string& prefix, const GameObject* target, bool resumeMovement) {
+bool AnimatedGameObject::PlayDirectionalAnimation(const std::string& prefix, const GameObject* target,
+                                                  bool resumeMovement) {
 
     // Используем последнее направление движения
     std::string animationDirection = direction;
@@ -160,31 +136,20 @@ bool AnimatedGameObject::PlayDirectionalAnimation(const std::string& prefix, con
     // Если есть цель, определяем направление на неё
     if (target) {
 
-        float dx =
-            target->position.x + target->width / 2.0f -
-            (position.x + width / 2.0f);
+        float dx = target->position.x + target->width / 2.0f - (position.x + width / 2.0f);
 
-        float dy =
-            target->position.y + target->height / 2.0f -
-            (position.y + height / 2.0f);
+        float dy = target->position.y + target->height / 2.0f - (position.y + height / 2.0f);
 
         // Определяем преобладающую ось
         if (std::abs(dx) > std::abs(dy)) {
 
-            animationDirection =
-                dx > 0.0f ? "right" : "left";
-        }
-        else {
+            animationDirection = dx > 0.0f ? "right" : "left";
+        } else {
 
-            animationDirection =
-                dy > 0.0f ? "down" : "up";
+            animationDirection = dy > 0.0f ? "down" : "up";
         }
     }
 
     // Формируем имя анимации и запускаем её
-    return PlayAnimation(
-        prefix + animationDirection,
-        resumeMovement
-    );
+    return PlayAnimation(prefix + animationDirection, resumeMovement);
 }
-

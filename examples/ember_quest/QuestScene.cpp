@@ -76,9 +76,11 @@ void QuestScene::Interact(EngineContext& c) {
             } else {
                 Notify("Житель: берегись разбойников за южными воротами!", 5);
             }
+
             return;
         }
     }
+
     Notify("Подойди к двери, вратам или жителю.", 2);
 }
 
@@ -133,6 +135,7 @@ void QuestScene::OnUpdate(EngineContext& c, float dt) {
         if (++testFrames == 2) {
             RunTests(c);
         }
+
         return;
     }
 
@@ -141,6 +144,7 @@ void QuestScene::OnUpdate(EngineContext& c, float dt) {
     if (input.Pressed("debug")) {
         debug = !debug;
     }
+
     if (input.Pressed("restart")) {
         campaign.current = campaign.checkpoint;
         c.scenes.Reload();
@@ -157,10 +161,12 @@ void QuestScene::OnUpdate(EngineContext& c, float dt) {
         paused = !paused;
         inventoryOpen = false;
     }
+
     if (input.Pressed("inventory")) {
         inventoryOpen = !inventoryOpen;
         paused = false;
     }
+
     if (paused || inventoryOpen) {
         return;
     }
@@ -187,6 +193,7 @@ void QuestScene::OnUpdate(EngineContext& c, float dt) {
     if (input.Held("attack")) {
         Attack(c);
     }
+
     RemoveDead();
     EnemyAttacks();
 
@@ -194,9 +201,11 @@ void QuestScene::OnUpdate(EngineContext& c, float dt) {
     if (input.Pressed("heal") && !gameOver) {
         Heal(c);
     }
+
     if (input.Pressed("interact") && !gameOver) {
         Interact(c);
     }
+
     if (transitioning) {
         return;
     }

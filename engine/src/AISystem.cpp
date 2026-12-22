@@ -5,8 +5,8 @@
 #include "FactionManager.h"
 
 // Обновление искусственного интеллекта всех сущностей
-void AISystem::Update(Scene& scene, const FactionManager& factionManager, int worldWidth,
-    int worldHeight, float dt, const GameObject* excludedObject) const {
+void AISystem::Update(Scene& scene, const FactionManager& factionManager, int worldWidth, int worldHeight,
+                      float dt, const GameObject* excludedObject) const {
 
     // Получаем все объекты с компонентом искусственного интеллекта
     for (GameObject* object : scene.GetObjectsWithComponent<AIController>()) {
@@ -17,8 +17,7 @@ void AISystem::Update(Scene& scene, const FactionManager& factionManager, int wo
         }
 
         // Проверяем состояние здоровья сущности
-        const auto* health =
-            object->GetComponent<Health>();
+        const auto* health = object->GetComponent<Health>();
 
         // Мёртвые сущности не должны двигаться
         if (health && health->IsDead()) {
@@ -28,37 +27,21 @@ void AISystem::Update(Scene& scene, const FactionManager& factionManager, int wo
         }
 
         // Получаем контроллер искусственного интеллекта
-        auto* aiController =
-            object->GetComponent<AIController>();
+        auto* aiController = object->GetComponent<AIController>();
 
         // Ищем ближайшую враждебную сущность
-        GameObject* target = scene.FindNearestObject(
-            *object,
-            aiController->GetSearchRange(),
+        GameObject* target = scene.FindNearestObject(*object, aiController->GetSearchRange(),
 
-            [&](const GameObject& candidate) {
+                                                     [&](const GameObject& candidate) {
+                                                         const auto* targetHealth =
+                                                             candidate.GetComponent<Health>();
 
-                const auto* targetHealth =
-                    candidate.GetComponent<Health>();
-
-                // Цель должна быть живой и враждебной
-                return targetHealth &&
-                       !targetHealth->IsDead() &&
-                       factionManager.IsHostile(
-                           *object,
-                           candidate
-                       );
-            }
-        );
+                                                         // Цель должна быть живой и враждебной
+                                                         return targetHealth && !targetHealth->IsDead() &&
+                                                                factionManager.IsHostile(*object, candidate);
+                                                     });
 
         // Обновляем поведение конкретной сущности
-        aiController->Update(
-            *object,
-            target,
-            scene,
-            worldWidth,
-            worldHeight,
-            dt
-        );
+        aiController->Update(*object, target, scene, worldWidth, worldHeight, dt);
     }
 }

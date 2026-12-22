@@ -72,6 +72,7 @@ void QuestScene::HUD(EngineContext& c) {
     if (!seal) {
         dot(Cell(mainLoot[level].x, mainLoot[level].y), {81, 207, 220, 255});
     }
+
     dot(Center(*player), {235, 250, 255, 255});
 
     // Нижняя панель управления.
@@ -154,6 +155,7 @@ void QuestScene::OnRender(EngineContext& c) {
     if (debug) {
         world.DrawColliders(&r, &camera);
     }
+
     for (auto& enemy : enemies) {
         if (auto* o = world.FindByID(enemy.id)) {
             HealthBarConfig conf;

@@ -15,11 +15,13 @@ bool QuestScene::Reach(Vec2 from, Vec2 to) {
         if (x < 0 || x >= COLS || y < 0 || y >= ROWS || seen[y * COLS + x]) {
             return;
         }
+
         Vec2 pos = Cell(x, y);
         auto rect = player->GetColliderAt({pos.x - player->width / 2.0f, pos.y - player->height / 2.0f});
         if (world.CheckCollision(rect, player)) {
             return;
         }
+
         seen[y * COLS + x] = true;
         q.push({x, y});
     };
@@ -32,11 +34,13 @@ bool QuestScene::Reach(Vec2 from, Vec2 to) {
         if (a.x == tx && a.y == ty) {
             return true;
         }
+
         push(a.x + 1, a.y);
         push(a.x - 1, a.y);
         push(a.x, a.y + 1);
         push(a.x, a.y - 1);
     }
+
     return false;
 }
 
@@ -70,9 +74,11 @@ void QuestScene::RunTests(EngineContext& c) {
         if (auto* pickup = dynamic_cast<Pickup*>(object); pickup && pickup->GetId() == "key") {
             ++keyCount;
         }
+
         if (auto* door = dynamic_cast<Interactable*>(object); door && door->isSolid) {
             ++doorCount;
         }
+
         if (auto* actor = dynamic_cast<AnimatedGameObject*>(object)) {
             SDL_Rect bounds{int(actor->position.x), int(actor->position.y), actor->width, actor->height};
             spawnSafe = spawnSafe && !world.CheckCollision(bounds, actor);
@@ -87,6 +93,7 @@ void QuestScene::RunTests(EngineContext& c) {
                 ++count;
             }
         }
+
         return count;
     };
 
@@ -97,10 +104,12 @@ void QuestScene::RunTests(EngineContext& c) {
                   "plains: cottages, 12 monsters and 13 peaceful animals");
         std::cout << "Plains cottages: " << countTexture("cottage") << std::endl;
     }
+
     if (level == 1) {
         TestCheck(countTexture("house") >= 18 && villagers.size() == 18, "town: dense housing and citizens");
         std::cout << "Town houses: " << countTexture("house") << std::endl;
     }
+
     if (level == 3) {
         TestCheck(countTexture("crystal") >= 10 && countTexture("bones") >= 6, "lair: crystals and bones");
     }
@@ -116,6 +125,7 @@ void QuestScene::RunTests(EngineContext& c) {
             correctStrength =
                 correctStrength && ((hp == 110 && enemy.attack == 28) || (hp == 180 && enemy.attack == 40));
         }
+
         TestCheck(correctStrength, "castle: 23 enemies, double HP and attack");
     }
 
@@ -168,6 +178,7 @@ void QuestScene::RunTests(EngineContext& c) {
                 bossID = enemy.id;
             }
         }
+
         if (auto* boss = world.FindByID(bossID)) {
             // Exercise real damage and cooldown path with no other monsters in sword range.
             auto at = Center(*boss);
@@ -182,6 +193,7 @@ void QuestScene::RunTests(EngineContext& c) {
                 }
             }
         }
+
         TestCheck(bossDead, "dragon defeated by sword attacks");
     }
 
